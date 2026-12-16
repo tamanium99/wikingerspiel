@@ -1,0 +1,32 @@
+{
+  "zeit": {
+    "kmProStunde": 250,
+    "ersteFahrtHoechstensMinuten": 5,
+    "testSchnelllauf": 60
+  },
+  "wirtschaft": {
+    "grundwachstumLeuteProStunde": 1,
+    "hoechstensLeute": 200,
+    "nahrungProBauerProStunde": 0.3,
+    "nahrungVerbrauchProKopfProStunde": 0.15,
+    "nahrungLager": 2000,
+    "grundEisenProStunde": 4,
+    "eisenProKrieger": 2
+  },
+  "schiff": {
+    "hoechstensSchiffe": 2,
+    "mannschaftHoechstens": 40,
+    "mannschaftMindestens": 5,
+    "kosten": { "silber": 300, "eisen": 50, "leute": 30 },
+    "bauzeitStunden": 6,
+    "beuteProMann": 30
+  },
+  "pluendern": {
+    "erholungTage": 10,
+    "wachsamkeitProUeberfall": 0.4,
+    "wachsamkeitAbbauProTag": 0.03,
+    "zufallSpanne": 0.15,
+    "knappVerlorenAb": 0.6,
+    "schaetzungGrenzen": { "schwach": 15, "mittel": 30 }
+  }
+}

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#3b2a1a">
+  <title>Wikinger-Aufbauspiel</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="/src/stil.css">
+</head>
+<body>
+  <header id="leiste"></header>
+  <main>
+    <canvas id="karte"></canvas>
+    <div id="test" hidden></div>
+    <div id="hinweis" hidden></div>
+  </main>
+  <section id="schiffe"></section>
+  <nav>
+    <button id="knopf-lejre" class="haupt"></button>
+    <button id="knopf-bericht"></button>
+    <button id="knopf-sichern"></button>
+    <button id="knopf-laden"></button>
+    <input type="file" id="datei" accept=".json,application/json" hidden>
+  </nav>
+  <div id="blatt" hidden>
+    <button id="blatt-zu"></button>
+    <div id="blatt-inhalt"></div>
+  </div>
+  <script type="module" src="/src/ui/app.ts"></script>
+</body>
+</html>

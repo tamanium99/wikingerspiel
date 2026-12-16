@@ -1,0 +1,40 @@
+// Spielstand im Browser ablegen und als Datei sichern oder laden.
+import type { Spielstand } from './core/regeln';
+
+const SCHLUESSEL = 'wikingerspiel-stand-v1';
+
+export interface Ablage { stand: Spielstand; echtZeit: number; gesehenBis: number }
+
+export function laden(): Ablage | null {
+  try {
+    const roh = localStorage.getItem(SCHLUESSEL);
+    return roh ? pruefen(JSON.parse(roh)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function speichern(a: Ablage): void {
+  try { localStorage.setItem(SCHLUESSEL, JSON.stringify(a)); } catch { /* Speicher voll oder gesperrt */ }
+}
+
+export function pruefen(x: unknown): Ablage | null {
+  const a = x as Ablage;
+  if (!a || typeof a !== 'object' || !a.stand || a.stand.version !== 1 || typeof a.echtZeit !== 'number') return null;
+  if (typeof a.gesehenBis !== 'number') a.gesehenBis = a.stand.jetzt;
+  return a;
+}
+
+export function alsDateiSichern(a: Ablage): void {
+  const blob = new Blob([JSON.stringify(a)], { type: 'application/json' });
+  const link = document.createElement('a');
+  const datum = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  link.href = URL.createObjectURL(blob);
+  link.download = `wikingerspiel-${datum}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+export async function ausDateiLaden(datei: File): Promise<Ablage | null> {
+  try { return pruefen(JSON.parse(await datei.text())); } catch { return null; }
+}

@@ -1,0 +1,55 @@
+:root { --papier: #f5eedc; --tinte: #3b2a1a; --rot: #8c1c13; --rand: #b9a27a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  font: 15px/1.4 Georgia, 'Times New Roman', serif; color: var(--tinte); background: var(--papier);
+  -webkit-tap-highlight-color: transparent;
+}
+#leiste { display: flex; justify-content: space-around; padding: 6px 4px; background: var(--tinte); color: var(--papier); }
+#leiste div { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+#leiste small { font-size: 11px; opacity: .8; }
+#leiste b { font-size: 16px; }
+main { position: relative; flex: 1; min-height: 0; }
+#karte { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#schiffe { padding: 4px 8px; border-top: 2px solid var(--rand); max-height: 25vh; overflow-y: auto; }
+.schiff { padding: 4px 0; font-size: 14px; }
+.schiff + .schiff { border-top: 1px dotted var(--rand); }
+.schiff.hinfahrt b, .schiff.heimfahrt b { color: var(--rot); }
+nav { display: flex; gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+nav button { flex: 1; }
+button {
+  font: inherit; padding: 10px 8px; min-height: 44px; border: 1px solid var(--rand); border-radius: 6px;
+  background: #fffaf0; color: var(--tinte); cursor: pointer;
+}
+button.haupt { background: var(--rot); color: #fff; border-color: var(--rot); font-weight: bold; }
+button:disabled { opacity: .45; cursor: default; }
+button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+#blatt {
+  position: fixed; left: 0; right: 0; bottom: 0; max-height: 78dvh; overflow-y: auto; z-index: 10;
+  background: var(--papier); border-top: 3px solid var(--rot); border-radius: 14px 14px 0 0;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.25);
+}
+@media (min-width: 700px) {
+  #blatt { left: auto; right: 16px; bottom: 16px; top: 70px; width: 380px; max-height: none; border-radius: 12px; border: 2px solid var(--rot); }
+}
+#blatt-zu { position: sticky; top: 0; float: right; min-height: 36px; padding: 4px 12px; }
+#blatt h2 { margin: 6px 0 8px; }
+#blatt h3 { margin: 16px 0 4px; font-size: 16px; }
+#blatt label { display: block; margin: 10px 0; }
+#blatt input[type=range] { width: 100%; height: 32px; accent-color: var(--rot); }
+#blatt select { font: inherit; padding: 6px; margin-left: 6px; }
+#blatt .haupt, #blatt button#ausruesten { width: 100%; margin-top: 6px; }
+#blatt ul { padding-left: 18px; }
+#blatt li { margin-bottom: 8px; }
+#blatt li small { color: #7a6a55; display: block; }
+.fehler { color: var(--rot); font-weight: bold; min-height: 1em; }
+.hinweis { color: #6b5a44; font-style: italic; }
+.quelle { font-size: 11px; color: #8a7a65; }
+#hinweis {
+  position: absolute; left: 8px; right: 8px; top: 8px; z-index: 5; padding: 10px 12px; border-radius: 8px;
+  background: rgba(59,42,26,.92); color: var(--papier); font-size: 14px;
+}
+#test { position: absolute; right: 8px; bottom: 8px; z-index: 4; background: #fff8; padding: 4px 6px; border-radius: 6px; font-size: 12px; }
+#test button { min-height: 30px; padding: 2px 8px; margin-left: 4px; }
+#test button.an { background: var(--rot); color: #fff; }

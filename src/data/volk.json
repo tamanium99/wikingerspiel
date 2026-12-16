@@ -1,0 +1,20 @@
+{
+  "id": "daenen",
+  "name": "Dänen",
+  "heimat": "lejre",
+  "start": {
+    "leute": 40,
+    "krieger": 30,
+    "nahrung": 200,
+    "eisen": 10,
+    "silber": 120
+  },
+  "bevoelkerungswachstum": 150,
+  "eigenesEisen": 15,
+  "schiffsnamen": [
+    "Wellenross",
+    "Seewolf",
+    "Sturmvogel",
+    "Brandung"
+  ]
+}
