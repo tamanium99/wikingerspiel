@@ -127,19 +127,12 @@ export class Karte {
     ctx.fillStyle = FARBE.meer;
     ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
 
-    ctx.beginPath();
-    for (const poly of karte.land) {
-      poly.forEach(([lon, lat], i) => {
-        const [x, y] = this.nachBild(lat, lon);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.closePath();
-    }
-    ctx.fillStyle = FARBE.land;
-    ctx.fill();
+    // Erst alle Küstenlinien, dann jede Landfläche einzeln füllen (überlappende Flächen bleiben Land).
     ctx.strokeStyle = FARBE.kueste;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.lineWidth = 2;
+    for (const poly of karte.land) { this.flaeche(poly); ctx.stroke(); }
+    ctx.fillStyle = FARBE.land;
+    for (const poly of karte.land) { this.flaeche(poly); ctx.fill(); }
 
     ctx.beginPath();
     for (const linie of karte.fluesse) {
@@ -189,6 +182,16 @@ export class Karte {
       const [x, y] = this.nachBild(s.lage[0], s.lage[1]);
       this.schiffZeichnen(x, y);
     }
+  }
+
+  private flaeche(poly: number[][]): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    poly.forEach(([lon, lat], i) => {
+      const [x, y] = this.nachBild(lat, lon);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
   }
 
   private schiffZeichnen(x: number, y: number): void {

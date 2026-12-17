@@ -62,6 +62,10 @@ for (const f of JSON.parse(readFileSync(landPath, 'utf8')).features) {
   }
 }
 
+// Historische Korrektur: Der Limfjord war zur Wikingerzeit im Westen geschlossen.
+// Der Durchbruch bei Agger/Thyborøn entstand erst 1825 bei einer Sturmflut.
+land.push([[8.24, 56.81], [8.29, 56.79], [8.29, 56.64], [8.2, 56.56], [8.12, 56.55], [8.16, 56.64], [8.21, 56.74]]);
+
 const wanted = new Set(['Elbe', 'Rhine', 'Rhein', 'Weser', 'Ems', 'Oder', 'Thames', 'Tyne', 'Trent', 'Lek', 'Vistula', 'Wisła', 'Göta älv', 'Glomma']);
 const rivers = [];
 for (const f of JSON.parse(readFileSync(riverPath, 'utf8')).features) {

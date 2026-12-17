@@ -21,5 +21,6 @@ Stand: 16.12.2026
 
 ## Bekannte Schwächen
 - Im Testmodus laufen die Uhrzeiten im Bericht der echten Uhr voraus.
+- Limfjord im Westen geschlossen (Durchbruch erst 1825).
 - Schiffe schneiden an wenigen Stellen knapp über Landspitzen (Skagen, Flussmündungen).
 - Alle Zahlen sind Startwerte und noch nicht durchgespielt.
