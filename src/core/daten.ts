@@ -11,12 +11,14 @@ export interface Ort {
   id: string;
   name: string;
   lage: LatLon;
-  art: 'heimat' | 'handel' | 'ziel';
+  art: 'heimat' | 'ort';
   staerke?: number;
   verteidigung?: number;
   beute?: Beute;
-  schaetzungSichtbar?: boolean;
-  silberProEisen?: number;
+  /** Silber pro Eisen. Fehlt der Wert, kann man dort nicht handeln. */
+  handel?: number;
+  /** Textschlüssel, wofür der Ort bekannt ist. */
+  bekannt?: string;
 }
 
 export interface Daten {

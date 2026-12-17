@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DATEN as D } from '../src/core/daten';
 import {
-  aktuelleBeute, fahrtDauer, kriegerAusruesten, losfahren, neuesSpiel, schaetzung, schiffBauen,
+  aktuelleBeute, fahrtDauer, kannHandeln, kriegerAusruesten, losfahren, neuesSpiel, schaetzung, schiffBauen,
   type Spielstand, verteidigung, vorspulen,
 } from '../src/core/regeln';
 
@@ -13,7 +13,7 @@ describe('Zeit und Fahrten', () => {
   it('die allererste Fahrt nach Reric dauert höchstens 5 Minuten, die zweite normal', () => {
     const st = neuesSpiel(D, START, 1);
     expect(fahrtDauer(D, st, 'reric')).toBeLessThanOrEqual(5 * MIN);
-    expect(losfahren(D, st, 1, 'reric', 30)).toBeNull();
+    expect(losfahren(D, st, 1, 'reric', 'ueberfall', 30)).toBeNull();
     vorspulen(D, st, START + 10 * MIN);
     expect(st.schiffe[0].zustand).toBe('daheim');
     expect(st.silber).toBeGreaterThan(D.volk.start.silber);
@@ -31,7 +31,7 @@ describe('Zeit und Fahrten', () => {
 describe('Nachrechnen der Abwesenheit', () => {
   it('ein großer Sprung ergibt dasselbe wie viele kleine Schritte', () => {
     const a = neuesSpiel(D, START, 42);
-    losfahren(D, a, 1, 'lindisfarne', 30);
+    losfahren(D, a, 1, 'lindisfarne', 'ueberfall', 30);
     const b = kopie(a);
     vorspulen(D, a, START + 3 * TAG);
     for (let t = START; t <= START + 3 * TAG; t += 7 * MIN + 13_000) vorspulen(D, b, t);
@@ -43,9 +43,9 @@ describe('Nachrechnen der Abwesenheit', () => {
 
   it('Fahrt losschicken, Stunden später öffnen: Schiff ist mit Beute zurück', () => {
     const st = neuesSpiel(D, START, 7);
-    losfahren(D, st, 1, 'reric', 30);
+    losfahren(D, st, 1, 'reric', 'ueberfall', 30);
     vorspulen(D, st, START + 10 * MIN);
-    expect(losfahren(D, st, 1, 'jarrow', 25)).toBeNull();
+    expect(losfahren(D, st, 1, 'jarrow', 'ueberfall', 25)).toBeNull();
     const silberVorher = st.silber;
     const neu = vorspulen(D, st, START + 12 * STD);
     expect(neu.map((m) => m.art)).toEqual(['sieg', 'heimkehr']);
@@ -57,7 +57,7 @@ describe('Nachrechnen der Abwesenheit', () => {
 describe('Plündern', () => {
   it('ein geplündertes Ziel ist leer und erholt sich in etwa 10 Tagen', () => {
     const st = neuesSpiel(D, START, 3);
-    losfahren(D, st, 1, 'reric', 30);
+    losfahren(D, st, 1, 'reric', 'ueberfall', 30);
     vorspulen(D, st, START + 6 * MIN);
     expect(aktuelleBeute(D, st, 'reric')).toBeLessThan(0.05);
     expect(aktuelleBeute(D, st, 'reric', st.jetzt + 5 * TAG)).toBeCloseTo(0.5, 1);
@@ -67,21 +67,48 @@ describe('Plündern', () => {
   it('jeder Überfall macht wachsamer, das fällt langsam wieder ab', () => {
     const st = neuesSpiel(D, START, 3);
     const vorher = verteidigung(D, st, 'reric');
-    losfahren(D, st, 1, 'reric', 30);
+    losfahren(D, st, 1, 'reric', 'ueberfall', 30);
     vorspulen(D, st, START + 6 * MIN);
     expect(verteidigung(D, st, 'reric')).toBeGreaterThan(vorher);
     expect(verteidigung(D, st, 'reric', st.jetzt + 30 * TAG)).toBeCloseTo(vorher, 5);
   });
 
-  it('Dorestad ist vor dem ersten Besuch unbekannt', () => {
+  it('Verteidigung ist unbekannt, bis man kundschaftet; das Wissen veraltet', () => {
     const st = neuesSpiel(D, START, 3);
-    expect(schaetzung(D, st, 'dorestad')).toBe('unbekannt');
-    expect(schaetzung(D, st, 'reric')).toBe('schwach');
+    st.fahrten = 1;
+    expect(schaetzung(st, 'hamburg').schaetzung).toBe('unbekannt');
+    expect(losfahren(D, st, 1, 'hamburg', 'kundschaft', 3)).toBeNull();
+    vorspulen(D, st, START + 2 * TAG);
+    expect(st.meldungen.map((m) => m.art)).toEqual(['kundschaft', 'heimkehr']);
+    expect(st.krieger).toBe(30);
+    expect(schaetzung(st, 'hamburg').schaetzung).toBe('mittel');
+    expect(schaetzung(st, 'hamburg').alterMs).toBeGreaterThan(TAG);
+  });
+
+  it('nach einem Überfall handelt der Ort 10 Tage nicht', () => {
+    const st = neuesSpiel(D, START, 3);
+    losfahren(D, st, 1, 'reric', 'ueberfall', 30);
+    vorspulen(D, st, START + 20 * MIN);
+    expect(kannHandeln(D, st, 'reric')).toBe('fehler.handelGesperrt');
+    expect(losfahren(D, st, 1, 'reric', 'handel', 10, 50)).toBe('fehler.handelGesperrt');
+    vorspulen(D, st, START + 11 * TAG);
+    expect(kannHandeln(D, st, 'reric')).toBeNull();
+    expect(kannHandeln(D, st, 'lindisfarne')).toBe('fehler.keinMarkt');
+  });
+
+  it('das Schiff fasst 800 Teile, zuerst Silber, dann Eisen, dann Nahrung', () => {
+    const D2 = { ...D, orte: D.orte.map((o) => (o.id === 'dorestad' ? { ...o, verteidigung: 10 } : o)) };
+    const st = neuesSpiel(D2, START, 3);
+    st.fahrten = 1; st.krieger = 40;
+    expect(losfahren(D2, st, 1, 'dorestad', 'ueberfall', 40)).toBeNull();
+    vorspulen(D2, st, START + 5 * STD);
+    const sieg = st.meldungen.find((m) => m.art === 'sieg');
+    expect(sieg && sieg.art === 'sieg' && sieg.beute).toEqual({ silber: 800, eisen: 0, nahrung: 0 });
   });
 
   it('weit unterlegen: alle Männer und das Schiff sind verloren, Lejre bleibt', () => {
     const st = neuesSpiel(D, START, 5);
-    losfahren(D, st, 1, 'dorestad', 10);
+    losfahren(D, st, 1, 'dorestad', 'ueberfall', 10);
     vorspulen(D, st, START + TAG);
     expect(st.schiffe.length).toBe(0);
     expect(st.meldungen.some((m) => m.art === 'totalverlust')).toBe(true);
@@ -91,7 +118,7 @@ describe('Plündern', () => {
   it('knapp verloren: ein Teil kommt ohne Beute heim', () => {
     const st = neuesSpiel(D, START, 5);
     st.ziele.hamburg.wachsamkeit = 0.25; // Abwehr 30
-    losfahren(D, st, 1, 'hamburg', 25);
+    losfahren(D, st, 1, 'hamburg', 'ueberfall', 25);
     vorspulen(D, st, START + 2 * TAG);
     const knapp = st.meldungen.find((m) => m.art === 'knapp');
     expect(knapp).toBeDefined();
@@ -106,7 +133,7 @@ describe('Handel und Schiffbau', () => {
     const st = neuesSpiel(D, START, 1);
     st.fahrten = 1;
     const eisen = st.eisen;
-    expect(losfahren(D, st, 1, 'haithabu', 10, 90)).toBeNull();
+    expect(losfahren(D, st, 1, 'haithabu', 'handel', 10, 90)).toBeNull();
     expect(st.silber).toBe(30);
     vorspulen(D, st, START + 5 * STD);
     expect(st.eisen - eisen).toBeGreaterThanOrEqual(30);

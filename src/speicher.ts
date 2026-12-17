@@ -1,7 +1,7 @@
 // Spielstand im Browser ablegen und als Datei sichern oder laden.
 import type { Spielstand } from './core/regeln';
 
-const SCHLUESSEL = 'wikingerspiel-stand-v1';
+const SCHLUESSEL = 'wikingerspiel-stand-v2';
 
 export interface Ablage { stand: Spielstand; echtZeit: number; gesehenBis: number }
 
@@ -20,7 +20,7 @@ export function speichern(a: Ablage): void {
 
 export function pruefen(x: unknown): Ablage | null {
   const a = x as Ablage;
-  if (!a || typeof a !== 'object' || !a.stand || a.stand.version !== 1 || typeof a.echtZeit !== 'number') return null;
+  if (!a || typeof a !== 'object' || !a.stand || a.stand.version !== 2 || typeof a.echtZeit !== 'number') return null;
   if (typeof a.gesehenBis !== 'number') a.gesehenBis = a.stand.jetzt;
   return a;
 }

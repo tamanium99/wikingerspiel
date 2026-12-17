@@ -17,9 +17,13 @@
     "hoechstensSchiffe": 2,
     "mannschaftHoechstens": 40,
     "mannschaftMindestens": 5,
-    "kosten": { "silber": 300, "eisen": 50, "leute": 30 },
+    "kosten": {
+      "silber": 300,
+      "eisen": 50,
+      "leute": 30
+    },
     "bauzeitStunden": 6,
-    "beuteProMann": 30
+    "ladung": 800
   },
   "pluendern": {
     "erholungTage": 10,
@@ -27,6 +31,13 @@
     "wachsamkeitAbbauProTag": 0.03,
     "zufallSpanne": 0.15,
     "knappVerlorenAb": 0.6,
-    "schaetzungGrenzen": { "schwach": 15, "mittel": 30 }
+    "handelsSperreTage": 10
+  },
+  "kundschaft": {
+    "mannschaftMindestens": 3,
+    "schaetzungGrenzen": {
+      "schwach": 15,
+      "mittel": 30
+    }
   }
 }

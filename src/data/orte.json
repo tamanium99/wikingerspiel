@@ -17,8 +17,16 @@
         55.33,
         8.77
       ],
-      "art": "handel",
-      "silberProEisen": 2.5
+      "art": "ort",
+      "handel": 2.5,
+      "staerke": 3,
+      "verteidigung": 45,
+      "beute": {
+        "silber": 600,
+        "nahrung": 250,
+        "eisen": 120
+      },
+      "bekannt": "bekannt.markt"
     },
     {
       "id": "haithabu",
@@ -27,8 +35,16 @@
         54.49,
         9.57
       ],
-      "art": "handel",
-      "silberProEisen": 3
+      "art": "ort",
+      "handel": 3,
+      "staerke": 3,
+      "verteidigung": 55,
+      "beute": {
+        "silber": 800,
+        "nahrung": 200,
+        "eisen": 150
+      },
+      "bekannt": "bekannt.markt"
     },
     {
       "id": "reric",
@@ -37,15 +53,16 @@
         53.95,
         11.45
       ],
-      "art": "ziel",
+      "art": "ort",
+      "handel": 3.5,
       "staerke": 1,
       "verteidigung": 8,
       "beute": {
         "silber": 120,
-        "nahrung": 60,
-        "eisen": 10
+        "nahrung": 90,
+        "eisen": 20
       },
-      "schaetzungSichtbar": true
+      "bekannt": "bekannt.nahrung"
     },
     {
       "id": "lindisfarne",
@@ -54,15 +71,15 @@
         55.68,
         -1.8
       ],
-      "art": "ziel",
+      "art": "ort",
       "staerke": 1,
       "verteidigung": 10,
       "beute": {
-        "silber": 400,
+        "silber": 420,
         "nahrung": 40,
         "eisen": 0
       },
-      "schaetzungSichtbar": true
+      "bekannt": "bekannt.silber"
     },
     {
       "id": "jarrow",
@@ -71,15 +88,15 @@
         54.98,
         -1.47
       ],
-      "art": "ziel",
+      "art": "ort",
       "staerke": 1,
       "verteidigung": 12,
       "beute": {
-        "silber": 320,
+        "silber": 340,
         "nahrung": 60,
         "eisen": 5
       },
-      "schaetzungSichtbar": true
+      "bekannt": "bekannt.silber"
     },
     {
       "id": "hamburg",
@@ -88,15 +105,16 @@
         53.55,
         9.99
       ],
-      "art": "ziel",
+      "art": "ort",
+      "handel": 3,
       "staerke": 2,
       "verteidigung": 24,
       "beute": {
-        "silber": 500,
-        "nahrung": 120,
-        "eisen": 30
+        "silber": 400,
+        "nahrung": 150,
+        "eisen": 90
       },
-      "schaetzungSichtbar": true
+      "bekannt": "bekannt.eisen"
     },
     {
       "id": "dorestad",
@@ -105,15 +123,16 @@
         51.97,
         5.34
       ],
-      "art": "ziel",
+      "art": "ort",
+      "handel": 2,
       "staerke": 3,
       "verteidigung": 40,
       "beute": {
-        "silber": 1100,
+        "silber": 1000,
         "nahrung": 150,
-        "eisen": 60
+        "eisen": 80
       },
-      "schaetzungSichtbar": false
+      "bekannt": "bekannt.reich"
     }
   ],
   "wege": {

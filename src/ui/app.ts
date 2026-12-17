@@ -2,7 +2,7 @@
 import { DATEN as D, ort, weg } from '../core/daten';
 import { punktAufWeg } from '../core/geo';
 import {
-  aktuelleBeute, fahrtDauer, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung, neuesSpiel,
+  type Absicht, aktuelleBeute, fahrtDauer, kannHandeln, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung, neuesSpiel,
   schaetzung, schiffBauen, type Spielstand, vorspulen,
 } from '../core/regeln';
 import { t } from '../i18n/text';
@@ -44,6 +44,8 @@ function meldungText(m: Meldung): string {
     case 'knapp': return t('meldung.knapp', { schiff: m.schiff, ziel: name(m.ziel), verluste: m.verluste, ueberlebende: m.ueberlebende });
     case 'totalverlust': return t('meldung.totalverlust', { schiff: m.schiff, ziel: name(m.ziel), mannschaft: m.mannschaft });
     case 'handel': return t('meldung.handel', { schiff: m.schiff, ziel: name(m.ziel), eisen: m.eisen, silber: m.silber });
+    case 'handelAbgelehnt': return t('meldung.handelAbgelehnt', { schiff: m.schiff, ziel: name(m.ziel), silber: m.silber });
+    case 'kundschaft': return t('meldung.kundschaft', { schiff: m.schiff, ziel: name(m.ziel), wert: t('schaetzung.' + m.schaetzung) });
     case 'heimkehr': return t('meldung.heimkehr', { schiff: m.schiff, mannschaft: m.mannschaft });
     case 'schiffFertig': return t('meldung.schiffFertig', { schiff: m.schiff });
   }
@@ -112,9 +114,8 @@ function schiffWahl(st: Spielstand): string {
   return `<label>${t('ort.schiff')} <select id="wahl-schiff">${da.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}</select></label>`;
 }
 
-function mannschaftWahl(st: Spielstand, vorschlag: number): string {
+function mannschaftWahl(st: Spielstand, vorschlag: number, min: number): string {
   const max = Math.min(r.schiff.mannschaftHoechstens, Math.floor(st.krieger));
-  const min = r.schiff.mannschaftMindestens;
   const wert = Math.max(Math.min(vorschlag, max), Math.min(min, max));
   return `<label>${t('ort.mannschaft')}: <b id="mann-zahl">${wert}</b>
     <input type="range" id="wahl-mann" min="${Math.min(min, max)}" max="${Math.max(max, 0)}" value="${wert}"></label>`;
@@ -126,43 +127,57 @@ function verbindeRegler(id: string, anzeigeId: string, extra?: (v: number) => vo
   el.addEventListener('input', () => { $(`#${anzeigeId}`).textContent = el.value; extra?.(Number(el.value)); });
 }
 
+const gewaehlt: Record<string, Absicht> = {};
+
 function zeigeOrt(id: string): void {
   const st = ablage.stand;
   const o = ort(D, id);
   const da = st.schiffe.some((s) => s.zustand === 'daheim');
-  let html = `<h2>${o.name}</h2>`;
-  if (o.art === 'ziel') {
-    const beute = aktuelleBeute(D, st, id);
-    html += `<p>${t('ort.staerke', { wert: o.staerke ?? '?' })}<br>${t('ort.schaetzung', { wert: `<b>${t('schaetzung.' + schaetzung(D, st, id))}</b>` })}<br>
-      ${beute >= 1 ? t('ort.beuteVoll') : t('ort.beuteErholt', { wert: Math.floor(beute * 100) })}<br>
-      ${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>`;
-    html += schiffWahl(st);
-    if (da) html += mannschaftWahl(st, r.schiff.mannschaftHoechstens) + `<button id="los" class="haupt">${t('knopf.losfahren')}</button>`;
+  const absichten: Absicht[] = o.handel ? ['ueberfall', 'handel', 'kundschaft'] : ['ueberfall', 'kundschaft'];
+  const absicht = absichten.includes(gewaehlt[id]) ? gewaehlt[id] : absichten[0];
+  const beute = aktuelleBeute(D, st, id);
+  const wissen = schaetzung(st, id);
+  const alter = wissen.schaetzung !== 'unbekannt' && wissen.alterMs > 3_600_000 ? ` <small>(${t('ort.wissenAlt', { zeit: dauerText(wissen.alterMs) })})</small>` : '';
+  let html = `<h2>${o.name}</h2>
+    <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}${t('ort.schaetzung', { wert: `<b>${t('schaetzung.' + wissen.schaetzung)}</b>` })}${alter}<br>
+    ${beute >= 1 ? t('ort.beuteVoll') : t('ort.beuteErholt', { wert: Math.floor(beute * 100) })}<br>
+    ${o.handel ? t('ort.handelPreis', { preis: o.handel }) + '<br>' : ''}
+    ${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
+    <div class="wahl">${absichten.map((a) => `<button data-a="${a}" class="${a === absicht ? 'an' : ''}">${t('absicht.' + a)}</button>`).join('')}</div>
+    <p class="hinweis">${t('absicht.' + absicht + '.text', { ladung: r.schiff.ladung, tage: r.pluendern.handelsSperreTage })}</p>`;
+  const sperre = absicht === 'handel' ? kannHandeln(D, st, id) : null;
+  if (sperre) {
+    html += `<p class="fehler">${t(sperre)}</p>`;
   } else {
-    const preis = o.silberProEisen!;
-    const maxSilber = Math.floor(st.silber);
-    const vorschlag = Math.min(maxSilber, 150);
-    html += `<p>${t('ort.handelPreis', { preis })}<br>${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>`;
     html += schiffWahl(st);
-    if (da) {
+    if (da && absicht === 'handel') {
+      const maxSilber = Math.floor(st.silber);
+      const vorschlag = Math.min(maxSilber, 150);
       html += `<label>${t('ort.silberEinsatz')}: <b id="silber-zahl">${vorschlag}</b>
         <input type="range" id="wahl-silber" min="0" max="${maxSilber}" step="1" value="${vorschlag}"></label>
-        <p id="eisen-erwartet">${t('ort.eisenErwartet', { wert: Math.floor(vorschlag / preis) })}</p>
-        <p class="hinweis">${t('ort.handelMannschaft')}</p>`;
-      html += mannschaftWahl(st, 10) + `<button id="los" class="haupt">${t('knopf.handeln')}</button>`;
+        <p id="eisen-erwartet">${t('ort.eisenErwartet', { wert: Math.floor(vorschlag / o.handel!) })}</p>`;
     }
+    if (da) {
+      const vorschlag = absicht === 'ueberfall' ? r.schiff.mannschaftHoechstens : absicht === 'handel' ? 10 : r.kundschaft.mannschaftMindestens;
+      const min = absicht === 'kundschaft' ? r.kundschaft.mannschaftMindestens : r.schiff.mannschaftMindestens;
+      html += mannschaftWahl(st, vorschlag, min) + `<button id="los" class="haupt">${t('knopf.' + absicht)}</button>`;
+    }
+    html += `<p class="fehler"></p>`;
   }
-  html += `<p class="fehler"></p>`;
   blattOeffnen(html, () => zeigeOrt(id));
+  document.querySelectorAll<HTMLButtonElement>('#blatt .wahl button').forEach((b) => b.addEventListener('click', () => {
+    gewaehlt[id] = b.dataset.a as Absicht;
+    zeigeOrt(id);
+  }));
   verbindeRegler('wahl-mann', 'mann-zahl');
   verbindeRegler('wahl-silber', 'silber-zahl', (v) => {
-    $('#eisen-erwartet').textContent = t('ort.eisenErwartet', { wert: Math.floor(v / o.silberProEisen!) });
+    $('#eisen-erwartet').textContent = t('ort.eisenErwartet', { wert: Math.floor(v / o.handel!) });
   });
   document.getElementById('los')?.addEventListener('click', () => {
     const schiff = Number(($('#wahl-schiff') as HTMLInputElement).value);
     const mann = Number(($('#wahl-mann') as HTMLInputElement).value);
-    const silber = o.art === 'handel' ? Number(($('#wahl-silber') as HTMLInputElement).value) : 0;
-    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, mann, silber))) return;
+    const silber = absicht === 'handel' ? Number(($('#wahl-silber') as HTMLInputElement).value) : 0;
+    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber))) return;
     blattSchliessen();
     aktualisieren();
   });

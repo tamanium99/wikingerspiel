@@ -16,6 +16,14 @@ Stand: 16.12.2026
 - Testmodus mit 60-fachem Tempo: `?test` hinter die Adresse schreiben.
 - 13 automatische Prüfungen, darunter: Nachrechnen in einem Sprung ergibt dasselbe wie Zuschauen.
 
+## Nachgebessert nach Peters Probespiel (17.12.2026)
+- Bei jedem Ort selbst wählen: Überfallen, Handeln (nur auf Märkten: Ribe, Haithabu, Reric, Hamburg, Dorestad) oder Kundschaften.
+- Verteidigung ist unbekannt, bis man kundschaftet, überfällt oder handelt. Das Wissen zeigt sein Alter.
+- Nach einem Überfall handelt der Ort 10 Tage nicht.
+- Schiff fasst fest 800 Teile Beute: zuerst Silber, dann Eisen, dann Nahrung.
+- Karte mit Wäldern, Gebirgszügen und Wellen.
+- Ältere Spielstände passen nicht mehr, das Spiel beginnt einmal neu.
+
 ## Fehlt (kommt laut Bauplan später)
 - Schlachten selbst steuern (Abschnitt 2), Städte (3), ganze Karte und Flotten (4), Norweger und Schweden (5).
 

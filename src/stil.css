@@ -53,3 +53,6 @@ button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 #test { position: absolute; right: 8px; bottom: 8px; z-index: 4; background: #fff8; padding: 4px 6px; border-radius: 6px; font-size: 12px; }
 #test button { min-height: 30px; padding: 2px 8px; margin-left: 4px; }
 #test button.an { background: var(--rot); color: #fff; }
+.wahl { display: flex; gap: 6px; margin: 10px 0 4px; }
+.wahl button { flex: 1; padding: 8px 4px; font-size: 14px; }
+.wahl button.an { background: var(--tinte); color: var(--papier); border-color: var(--tinte); }
