@@ -1,90 +1,57 @@
 // Zeichnet die Karte auf ein Canvas. Kennt die Spielregeln nicht, bekommt nur, was zu zeigen ist.
+// Das Land- und Meerbild ist aus Natural-Earth-Daten gemalt (scripts/hintergrund-malen.py).
 import karte from '../data/karte.json';
-import landschaft from '../data/landschaft.json';
 import type { LatLon, Ort } from '../core/daten';
+import bildUrl from './bilder/karte.webp';
+import nahUrl from './bilder/karte-nah.webp';
 
-export interface SchiffAnzeige { lage: LatLon; weg: LatLon[]; heim: boolean }
+/** Ausschnitt des schärferen Bildes für die Nahansicht (gleiche Zahlen wie beim Malen). */
+const NAH = { w: -8, e: 24, s: 50, n: 62 };
+
+export interface SchiffAnzeige { lage: LatLon; vor: LatLon; weg: LatLon[]; heim: boolean }
+
+/** Was auf der Karte bei einem Ort zu sehen ist. */
+export type OrtBild = 'halle' | 'markt' | 'kloster' | 'stadt' | 'burg' | 'nachbar' | 'dorf' | 'land' | 'siedlung';
 
 const BREITE0 = 56;
 const KX = Math.cos((BREITE0 * Math.PI) / 180);
 const FARBE = {
-  meer: '#c9d6d3', rand: '#d8ccb0', land: '#e9dcbc', kueste: '#8a7356', fluss: '#7c98a8',
-  punkt: '#5b2c1d', text: '#3b2a1a', heimat: '#8c1c13', handel: '#2f5d50', weg: '#8c1c13',
+  rand: '#3a2c1c', kueste: 'rgba(70,52,34,0.85)', fluss: 'rgba(70,105,120,0.75)',
+  text: '#2e2014', schein: 'rgba(246,238,218,0.85)', heimat: '#9c1f14', weg: '#9c1f14',
+  holz: '#6b4423', holzDunkel: '#4a2e17', dach: '#7a4a2a', stein: '#bfb39b', steinDunkel: '#8a7d66', wand: '#e9dcc0',
 };
 
 type Punkt = [number, number]; // Länge, Breite
 
-function innen(p: Punkt, poly: number[][]): boolean {
-  let c = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j];
-    if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) c = !c;
-  }
-  return c;
-}
-
-const RAHMEN = karte.land.map((poly) => {
+// Rahmen jeder Fläche, damit nur Sichtbares gezeichnet wird
+const rahmen = (poly: number[][]) => {
   let w = 999, e = -999, s = 999, n = -999;
   for (const [x, y] of poly) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
   return { w, e, s, n };
-});
-function istLand(p: Punkt): boolean {
-  return karte.land.some((poly, i) => { const r = RAHMEN[i]; return p[0] >= r.w && p[0] <= r.e && p[1] >= r.s && p[1] <= r.n && innen(p, poly); });
-}
-
-// Kleiner fester Zufall, damit Bäume und Wellen bei jedem Öffnen gleich liegen.
-function zufall(i: number): number { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); }
-
-/** Bäume, Berge und Wellen werden einmal beim Start verteilt. */
-function verzierungen(): { baeume: Punkt[]; berge: { p: Punkt; g: number }[]; wellen: Punkt[] } {
-  const baeume: Punkt[] = [];
-  let k = 0;
-  for (const wald of landschaft.waelder) {
-    let w = 999, e = -999, s = 999, n = -999;
-    for (const [x, y] of wald) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
-    for (let y = s; y <= n; y += 0.11) for (let x = w; x <= e; x += 0.19) {
-      const p: Punkt = [x + (zufall(k++) - 0.5) * 0.14, y + (zufall(k++) - 0.5) * 0.08];
-      if (innen(p, wald) && istLand(p)) baeume.push(p);
-    }
-  }
-  const berge: { p: Punkt; g: number }[] = [];
-  for (const zug of landschaft.gebirge) {
-    for (let i = 1; i < zug.length; i++) {
-      const [a, b] = [zug[i - 1], zug[i]];
-      const schritte = Math.max(1, Math.round(Math.hypot((b[0] - a[0]) * 0.56, b[1] - a[1]) / 0.12));
-      for (let j = 0; j < schritte; j++) {
-        const t = j / schritte;
-        for (const seite of [-1, 0, 1]) {
-          const p: Punkt = [a[0] + (b[0] - a[0]) * t + seite * 0.12 + (zufall(k++) - 0.5) * 0.1, a[1] + (b[1] - a[1]) * t + seite * 0.05 + (zufall(k++) - 0.5) * 0.06];
-          if (seite !== 0 && zufall(k++) < 0.45) continue;
-          if (istLand(p)) berge.push({ p, g: seite === 0 ? 1 : 0.7 });
-        }
-      }
-    }
-  }
-  berge.sort((x, y) => y.p[1] - x.p[1]); // hintere zuerst zeichnen
-  const wellen: Punkt[] = [];
-  const b = karte.box;
-  for (let y = b.s + 0.3; y < b.n; y += 0.55) for (let x = b.w + 0.3; x < b.e; x += 1.1) {
-    const p: Punkt = [x + (zufall(k++) - 0.5) * 0.7, y + (zufall(k++) - 0.5) * 0.3];
-    if (!istLand(p) && !istLand([p[0] + 0.25, p[1]]) && !istLand([p[0] - 0.25, p[1]])) wellen.push(p);
-  }
-  return { baeume, berge, wellen };
-}
+};
+const LINIEN = [...karte.land, ...karte.seen].map((p) => ({ p, r: rahmen(p), zu: true }))
+  .concat(karte.fluesse.map((p) => ({ p, r: rahmen(p), zu: false })));
 
 export class Karte {
-  private zier = verzierungen();
   private ctx: CanvasRenderingContext2D;
-  private mitte: [number, number] = [4.8, 55.3]; // Länge, Breite
-  private zoom = 1; // Pixel pro Grad Länge (wird beim Start gesetzt)
+  private bild = new Image();
+  private nah = new Image();
+  private mitte: Punkt = [4.8, 55.3];
+  private zoom = 1; // Pixel pro Grad Breite
   private zeiger = new Map<number, { x: number; y: number }>();
   private bewegt = 0;
   orte: Ort[] = [];
+  bilder: Record<string, OrtBild> = {};
   schiffe: SchiffAnzeige[] = [];
   onOrtGetippt: (id: string) => void = () => {};
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
+    this.bild.onload = () => this.zeichnen();
+    this.bild.src = bildUrl;
+    this.nah.onload = () => this.zeichnen();
+    // Das scharfe Bild erst laden, wenn das grobe da ist
+    this.bild.addEventListener('load', () => { this.nah.src = nahUrl; }, { once: true });
     new ResizeObserver(() => { this.groesseAnpassen(); this.zeichnen(); }).observe(canvas);
     canvas.addEventListener('pointerdown', (e) => this.runter(e));
     canvas.addEventListener('pointermove', (e) => this.bewegen(e));
@@ -96,10 +63,10 @@ export class Karte {
     }, { passive: false });
   }
 
-  /** Am PC alle Orte zeigen, auf dem Handy erst einmal Dänemark und die Ostsee. */
+  /** Am PC Nordsee und Ostsee zeigen, auf dem Handy erst einmal Dänemark. */
   startansicht(): void {
     this.groesseAnpassen();
-    if (this.canvas.clientWidth >= 700) this.einpassen(-2.5, 12.8, 51.6, 56.2);
+    if (this.canvas.clientWidth >= 700) this.einpassen(-3, 14, 51.4, 59);
     else this.einpassen(7.8, 12.6, 53.7, 56.0);
     this.zeichnen();
   }
@@ -122,21 +89,29 @@ export class Karte {
     return [w / 2 + (lon - this.mitte[0]) * KX * this.zoom, h / 2 - (lat - this.mitte[1]) * this.zoom];
   }
 
+  private kleinsterZoom(): number {
+    const b = karte.box;
+    return Math.max(this.canvas.clientWidth / ((b.e - b.w) * KX), this.canvas.clientHeight / (b.n - b.s));
+  }
+
   private zoomen(faktor: number, x: number, y: number): void {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     const lon = this.mitte[0] + (x - w / 2) / (KX * this.zoom);
     const lat = this.mitte[1] - (y - h / 2) / this.zoom;
-    const neu = Math.max(40, Math.min(900, this.zoom * faktor));
+    const neu = Math.max(this.kleinsterZoom(), Math.min(320, this.zoom * faktor));
     this.mitte = [lon - (x - w / 2) / (KX * neu), lat + (y - h / 2) / neu];
     this.zoom = neu;
     this.begrenzen();
     this.zeichnen();
   }
 
+  /** Die Karte bleibt immer im Bild, man schaut nie ins Leere. */
   private begrenzen(): void {
     const b = karte.box;
-    this.mitte[0] = Math.max(b.w, Math.min(b.e, this.mitte[0]));
-    this.mitte[1] = Math.max(b.s, Math.min(b.n, this.mitte[1]));
+    const halbB = this.canvas.clientWidth / 2 / (KX * this.zoom), halbH = this.canvas.clientHeight / 2 / this.zoom;
+    const klemm = (v: number, a: number, z: number) => (a > z ? (a + z) / 2 : Math.max(a, Math.min(z, v)));
+    this.mitte[0] = klemm(this.mitte[0], b.w + halbB, b.e - halbB);
+    this.mitte[1] = klemm(this.mitte[1], b.s + halbH, b.n - halbH);
   }
 
   private runter(e: PointerEvent): void {
@@ -170,7 +145,7 @@ export class Karte {
     const war = this.zeiger.get(e.pointerId);
     this.zeiger.delete(e.pointerId);
     if (!war || this.bewegt > 8 || this.zeiger.size > 0) return;
-    let best: Ort | null = null, bestD = 28;
+    let best: Ort | null = null, bestD = 30;
     for (const o of this.orte) {
       const [x, y] = this.nachBild(o.lage[0], o.lage[1]);
       const d = Math.hypot(x - e.offsetX, y - e.offsetY);
@@ -179,172 +154,302 @@ export class Karte {
     if (best) this.onOrtGetippt(best.id);
   }
 
+  // ---------- Zeichnen ----------
+
   zeichnen(): void {
     const { ctx } = this;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.begrenzen();
     ctx.fillStyle = FARBE.rand;
     ctx.fillRect(0, 0, w, h);
     const b = karte.box;
     const [x1, y1] = this.nachBild(b.n, b.w), [x2, y2] = this.nachBild(b.s, b.e);
-    ctx.fillStyle = FARBE.meer;
-    ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
-
-    // Erst alle Küstenlinien, dann jede Landfläche einzeln füllen (überlappende Flächen bleiben Land).
-    ctx.strokeStyle = FARBE.kueste;
-    ctx.lineWidth = 2;
-    for (const poly of karte.land) { this.flaeche(poly); ctx.stroke(); }
-    ctx.fillStyle = FARBE.land;
-    for (const poly of karte.land) { this.flaeche(poly); ctx.fill(); }
-
-    this.verzierungZeichnen();
-
-    ctx.beginPath();
-    for (const linie of karte.fluesse) {
-      linie.forEach(([lon, lat], i) => {
-        const [x, y] = this.nachBild(lat, lon);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
+    if (this.bild.complete && this.bild.naturalWidth) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(this.bild, x1, y1, x2 - x1, y2 - y1);
+      if (this.zoom > 90 && this.nah.complete && this.nah.naturalWidth) {
+        const [a1, b1] = this.nachBild(NAH.n, NAH.w), [a2, b2] = this.nachBild(NAH.s, NAH.e);
+        ctx.drawImage(this.nah, a1, b1, a2 - a1, b2 - b1);
+      }
+    } else {
+      ctx.fillStyle = '#a9b9b6';
+      ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
     }
-    ctx.strokeStyle = FARBE.fluss;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    this.linienZeichnen(w, h);
+    this.wegeZeichnen();
+    this.orteZeichnen(w, h);
+    for (const s of this.schiffe) this.schiffZeichnen(s);
+    this.schattenRand(w, h);
+    this.windrose(w, h);
+  }
 
+  private linienZeichnen(w: number, h: number): void {
+    const { ctx } = this;
+    const lonW = this.mitte[0] - w / 2 / (KX * this.zoom), lonE = this.mitte[0] + w / 2 / (KX * this.zoom);
+    const latN = this.mitte[1] + h / 2 / this.zoom, latS = this.mitte[1] - h / 2 / this.zoom;
+    const kueste = new Path2D(), fluss = new Path2D();
+    for (const { p, r, zu } of LINIEN) {
+      if (r.e < lonW || r.w > lonE || r.n < latS || r.s > latN) continue;
+      const ziel = zu ? kueste : fluss;
+      p.forEach(([lon, lat], i) => {
+        const [x, y] = this.nachBild(lat, lon);
+        if (i === 0) ziel.moveTo(x, y); else ziel.lineTo(x, y);
+      });
+      if (zu) ziel.closePath();
+    }
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = FARBE.kueste;
+    ctx.lineWidth = Math.max(0.8, Math.min(1.6, this.zoom / 140));
+    ctx.stroke(kueste);
+    ctx.strokeStyle = FARBE.fluss;
+    ctx.lineWidth = Math.max(0.8, Math.min(2.2, this.zoom / 110));
+    ctx.stroke(fluss);
+  }
+
+  private wegeZeichnen(): void {
+    const { ctx } = this;
     for (const s of this.schiffe) {
       ctx.beginPath();
       s.weg.forEach(([lat, lon], i) => {
         const [x, y] = this.nachBild(lat, lon);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
-      ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = FARBE.weg;
-      ctx.lineWidth = 1.5;
+      ctx.setLineDash([2, 6]);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(156,31,20,0.8)';
+      ctx.lineWidth = 2.2;
       ctx.stroke();
       ctx.setLineDash([]);
     }
+  }
 
-    ctx.font = '600 13px Georgia, serif';
+  private groesse(): number {
+    return Math.max(0.95, Math.min(1.6, this.zoom / 110));
+  }
+
+  private orteZeichnen(w: number, h: number): void {
+    const { ctx } = this;
+    const g = this.groesse();
+    const sichtbar = this.orte
+      .map((o) => ({ o, p: this.nachBild(o.lage[0], o.lage[1]) }))
+      .filter(({ p: [x, y] }) => x > -60 && y > -60 && x < w + 60 && y < h + 60)
+      .sort((a, b) => a.p[1] - b.p[1]);
+    for (const { o, p: [x, y] } of sichtbar) this.ortsbild(this.bilder[o.id] ?? 'dorf', x, y, g);
     ctx.textBaseline = 'middle';
-    for (const o of this.orte) {
-      const [x, y] = this.nachBild(o.lage[0], o.lage[1]);
-      const farbe = o.art === 'heimat' ? FARBE.heimat : o.handel ? FARBE.handel : FARBE.punkt;
-      ctx.fillStyle = farbe;
-      if (o.art !== 'heimat' && o.handel) {
-        ctx.fillRect(x - 5, y - 5, 10, 10);
-      } else {
-        ctx.beginPath();
-        ctx.arc(x, y, o.art === 'heimat' ? 7 : 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(245,238,220,0.9)';
-      ctx.strokeText(o.name, x + 9, y);
-      ctx.fillStyle = FARBE.text;
-      ctx.fillText(o.name, x + 9, y);
+    for (const { o, p: [x, y] } of sichtbar) {
+      const gross = o.art === 'heimat' || (o.staerke ?? 0) >= 4;
+      ctx.font = `${gross ? '700' : '600'} ${Math.round((gross ? 15 : 13) * Math.min(1.15, g))}px Georgia, 'Times New Roman', serif`;
+      const links = o.schild === 'links';
+      ctx.textAlign = links ? 'right' : 'left';
+      const tx = links ? x - 15 * g : x + 15 * g, ty = y - 2 * g;
+      ctx.lineWidth = 3.5;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = FARBE.schein;
+      ctx.strokeText(o.name, tx, ty);
+      ctx.fillStyle = o.art === 'heimat' ? FARBE.heimat : FARBE.text;
+      ctx.fillText(o.name, tx, ty);
     }
-
-    for (const s of this.schiffe) {
-      const [x, y] = this.nachBild(s.lage[0], s.lage[1]);
-      this.schiffZeichnen(x, y);
-    }
+    ctx.textAlign = 'left';
   }
 
-  private verzierungZeichnen(): void {
-    const { ctx } = this;
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const sichtbar = (x: number, y: number) => x > -20 && y > -20 && x < w + 20 && y < h + 20;
-    const g = Math.max(0.55, Math.min(1.4, this.zoom / 160)); // Größe der Zeichen je nach Zoom
-    const dicht = this.zoom < 110 ? 2 : 1; // weit weg nur jedes zweite Zeichen
-
-    // Wellen
-    ctx.strokeStyle = 'rgba(90,120,130,0.35)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    this.zier.wellen.forEach(([lon, lat], i) => {
-      if (i % dicht) return;
-      const [x, y] = this.nachBild(lat, lon);
-      if (!sichtbar(x, y)) return;
-      const l = 7 * g;
-      ctx.moveTo(x - l, y);
-      ctx.quadraticCurveTo(x - l / 2, y - 3 * g, x, y);
-      ctx.quadraticCurveTo(x + l / 2, y + 3 * g, x + l, y);
-    });
-    ctx.stroke();
-
-    // Wälder: kleine Nadelbäume
-    this.zier.baeume.forEach(([lon, lat], i) => {
-      if (i % dicht) return;
-      const [x, y] = this.nachBild(lat, lon);
-      if (!sichtbar(x, y)) return;
-      const s = 5 * g;
-      ctx.fillStyle = '#7a8a5c';
-      ctx.beginPath();
-      ctx.moveTo(x, y - 2.2 * s);
-      ctx.lineTo(x + s, y);
-      ctx.lineTo(x - s, y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#6a5a40';
-      ctx.fillRect(x - 0.6, y, 1.2, s * 0.5);
-    });
-
-    // Gebirge: Bergspitzen mit Schattenseite
-    for (const { p: [lon, lat], g: gr } of this.zier.berge) {
-      const [x, y] = this.nachBild(lat, lon);
-      if (!sichtbar(x, y)) continue;
-      const s = 9 * g * gr;
-      ctx.fillStyle = '#d9c9a3';
-      ctx.beginPath();
-      ctx.moveTo(x - s, y);
-      ctx.lineTo(x, y - 1.2 * s);
-      ctx.lineTo(x + s, y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#b4a07a';
-      ctx.beginPath();
-      ctx.moveTo(x, y - 1.2 * s);
-      ctx.lineTo(x + s, y);
-      ctx.lineTo(x + s * 0.15, y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#7d6648';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x - s, y);
-      ctx.lineTo(x, y - 1.2 * s);
-      ctx.lineTo(x + s, y);
-      ctx.stroke();
-    }
-  }
-
-  private flaeche(poly: number[][]): void {
-    const { ctx } = this;
-    ctx.beginPath();
-    poly.forEach(([lon, lat], i) => {
-      const [x, y] = this.nachBild(lat, lon);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
-  }
-
-  private schiffZeichnen(x: number, y: number): void {
+  /** Kleine gezeichnete Bildchen für jeden Ort. */
+  private ortsbild(art: OrtBild, x: number, y: number, g: number): void {
     const { ctx } = this;
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = '#5b3a1e';
+    ctx.scale(g, g);
+    // Bodenschatten
+    ctx.fillStyle = 'rgba(40,25,10,0.25)';
     ctx.beginPath();
-    ctx.moveTo(-11, 0);
-    ctx.quadraticCurveTo(0, 8, 11, 0);
-    ctx.lineTo(13, -4);
-    ctx.lineTo(8, -1);
-    ctx.lineTo(-8, -1);
-    ctx.lineTo(-13, -4);
-    ctx.closePath();
+    ctx.ellipse(0, 4, 13, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(-0.8, -15, 1.6, 14);
-    ctx.fillStyle = '#b8322a';
-    ctx.fillRect(-7, -14, 14, 10);
-    ctx.fillStyle = '#efe4c8';
-    ctx.fillRect(-7, -10, 14, 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = FARBE.holzDunkel;
+    const haus = (hx: number, hy: number, b: number, hoch: number, dach = FARBE.dach) => {
+      ctx.fillStyle = FARBE.wand;
+      ctx.fillRect(hx - b / 2, hy - hoch, b, hoch);
+      ctx.strokeRect(hx - b / 2, hy - hoch, b, hoch);
+      ctx.fillStyle = dach;
+      ctx.beginPath();
+      ctx.moveTo(hx - b / 2 - 1.5, hy - hoch);
+      ctx.lineTo(hx, hy - hoch - b * 0.6);
+      ctx.lineTo(hx + b / 2 + 1.5, hy - hoch);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+    const fahne = (fx: number, fy: number, farbe: string) => {
+      ctx.strokeStyle = FARBE.holzDunkel;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 16); ctx.stroke();
+      ctx.fillStyle = farbe;
+      ctx.beginPath(); ctx.moveTo(fx, fy - 16); ctx.lineTo(fx + 9, fy - 13); ctx.lineTo(fx, fy - 10); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 1;
+    };
+    switch (art) {
+      case 'halle': { // Königshalle mit geschwungenem Dach und Giebelköpfen
+        ctx.fillStyle = FARBE.holz;
+        ctx.beginPath();
+        ctx.moveTo(-13, 3); ctx.lineTo(-11, -5); ctx.lineTo(11, -5); ctx.lineTo(13, 3); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#5a3a20';
+        ctx.beginPath();
+        ctx.moveTo(-15, -4); ctx.quadraticCurveTo(0, -17, 15, -4); ctx.quadraticCurveTo(0, -10, -15, -4);
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#c9a25a'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-14, -5); ctx.lineTo(-17, -10); ctx.moveTo(14, -5); ctx.lineTo(17, -10); ctx.stroke();
+        ctx.fillStyle = '#e8c27a'; ctx.fillRect(-2, -3, 4, 6);
+        fahne(16, -6, FARBE.heimat);
+        break;
+      }
+      case 'markt':
+        haus(-6, 3, 8, 6); haus(5, 3, 9, 7); haus(-1, -3, 7, 5);
+        fahne(11, -2, '#2f5d50');
+        break;
+      case 'nachbar':
+        haus(-6, 3, 8, 6); haus(5, 3, 9, 7);
+        fahne(11, -1, '#2b4c7e');
+        break;
+      case 'dorf':
+        haus(-4, 3, 8, 5); haus(6, 3, 7, 5);
+        break;
+      case 'kloster': { // Kirche mit Turm und Kreuz
+        haus(-3, 3, 14, 7, '#8a5a3a');
+        ctx.fillStyle = FARBE.wand;
+        ctx.fillRect(4, -10, 6, 13); ctx.strokeRect(4, -10, 6, 13);
+        ctx.fillStyle = '#8a5a3a';
+        ctx.beginPath(); ctx.moveTo(3, -10); ctx.lineTo(7, -16); ctx.lineTo(11, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#d8b25a'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(7, -16); ctx.lineTo(7, -22); ctx.moveTo(4.5, -19.5); ctx.lineTo(9.5, -19.5); ctx.stroke();
+        break;
+      }
+      case 'stadt':
+      case 'burg': { // Mauer mit Türmen; Burg größer und mit Fahne
+        const breit = art === 'burg' ? 15 : 12;
+        haus(-3, -3, 7, 5); haus(5, -2, 6, 5);
+        ctx.fillStyle = FARBE.stein; ctx.strokeStyle = FARBE.steinDunkel;
+        ctx.fillRect(-breit, -2, breit * 2, 6); ctx.strokeRect(-breit, -2, breit * 2, 6);
+        for (const tx of [-breit, 0, breit]) {
+          ctx.fillRect(tx - 3, -8, 6, 12); ctx.strokeRect(tx - 3, -8, 6, 12);
+          ctx.fillStyle = FARBE.steinDunkel;
+          for (const z of [-3, 0.5]) ctx.fillRect(tx + z, -10, 2.5, 2);
+          ctx.fillStyle = FARBE.stein;
+        }
+        if (art === 'burg') fahne(0, -10, '#c9a227');
+        break;
+      }
+      case 'land': // unbesiedeltes Land: Pflock mit Wimpel
+        ctx.strokeStyle = FARBE.holzDunkel; ctx.lineWidth = 1.5;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        fahne(0, 3, '#d9c9a3');
+        break;
+      case 'siedlung':
+        haus(-4, 3, 8, 5, '#6b7a4a'); haus(6, 3, 7, 5, '#6b7a4a');
+        fahne(10, 0, FARBE.heimat);
+        break;
+    }
     ctx.restore();
+  }
+
+  private schiffZeichnen(s: SchiffAnzeige): void {
+    const { ctx } = this;
+    const [x, y] = this.nachBild(s.lage[0], s.lage[1]);
+    const [vx, vy] = this.nachBild(s.vor[0], s.vor[1]);
+    const winkel = Math.atan2(vy - y, vx - x);
+    const links = Math.cos(winkel) < 0;
+    const g = this.groesse() * 1.1;
+    ctx.save();
+    ctx.translate(x, y);
+    // Kielwasser hinter dem Schiff
+    ctx.save();
+    ctx.rotate(winkel);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1.2;
+    for (const seite of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(-6 * g, seite * 2 * g); ctx.quadraticCurveTo(-16 * g, seite * 4 * g, -26 * g, seite * 7 * g); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.scale(links ? -g : g, g);
+    // Rumpf mit Drachenkopf vorn und Schwanz hinten
+    ctx.fillStyle = '#5b3a1e';
+    ctx.strokeStyle = '#2f1d0e';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-14, -3);
+    ctx.quadraticCurveTo(-13, 5, 0, 5);
+    ctx.quadraticCurveTo(13, 5, 14, -3);
+    ctx.quadraticCurveTo(16, -8, 18, -10);
+    ctx.quadraticCurveTo(19, -12, 17, -12);
+    ctx.lineTo(13, -2);
+    ctx.lineTo(-12, -2);
+    ctx.quadraticCurveTo(-16, -7, -18, -9);
+    ctx.quadraticCurveTo(-17, -5, -14, -3);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Schilde an der Reling
+    const schilde = ['#c9a227', '#9c1f14', '#e9dcc0', '#2f5d50', '#9c1f14'];
+    schilde.forEach((f, i) => {
+      ctx.fillStyle = f;
+      ctx.beginPath(); ctx.arc(-8 + i * 4, -1, 1.8, 0, Math.PI * 2); ctx.fill();
+    });
+    // Mast und gestreiftes Segel
+    ctx.fillStyle = '#3b2412';
+    ctx.fillRect(-0.8, -22, 1.6, 21);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-9, -20); ctx.quadraticCurveTo(0, -22, 9, -20); ctx.lineTo(8, -6); ctx.quadraticCurveTo(0, -4, -8, -6); ctx.closePath();
+    ctx.clip();
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#efe4c8' : '#a8281d'; ctx.fillRect(-10 + i * 3.4, -23, 3.4, 20); }
+    ctx.restore();
+    ctx.strokeStyle = '#2f1d0e';
+    ctx.beginPath();
+    ctx.moveTo(-9, -20); ctx.quadraticCurveTo(0, -22, 9, -20); ctx.lineTo(8, -6); ctx.quadraticCurveTo(0, -4, -8, -6); ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Dunkler Rand wie bei einer alten, vergilbten Karte. */
+  private schattenRand(w: number, h: number): void {
+    const { ctx } = this;
+    const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.hypot(w, h) * 0.62);
+    v.addColorStop(0, 'rgba(60,40,15,0)');
+    v.addColorStop(1, 'rgba(60,40,15,0.35)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  /** Windrose in der Ecke, zeigt nach Norden. */
+  private windrose(w: number, h: number): void {
+    const { ctx } = this;
+    const r = Math.min(34, Math.min(w, h) * 0.08);
+    ctx.save();
+    ctx.translate(12 + r, h - 12 - r);
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = '#4a3420';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const lang = i % 2 === 0;
+      const l = lang ? r : r * 0.55, b = lang ? r * 0.16 : r * 0.12;
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 4);
+      ctx.fillStyle = i === 0 ? '#9c1f14' : lang ? '#4a3420' : '#8a7356';
+      ctx.beginPath(); ctx.moveTo(0, -l); ctx.lineTo(b, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#efe4c8';
+      ctx.beginPath(); ctx.moveTo(0, -l); ctx.lineTo(-b, 0); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#4a3420';
+    ctx.font = `700 ${Math.round(r * 0.42)}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('N', 0, -r - 1);
+    ctx.restore();
+    ctx.textAlign = 'start';
   }
 }

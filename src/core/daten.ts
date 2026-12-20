@@ -11,7 +11,8 @@ export interface Ort {
   id: string;
   name: string;
   lage: LatLon;
-  art: 'heimat' | 'ort';
+  /** heimat: eigener Sitz, ort: Ziel, nachbar: anderes Volk (nur Handel), siedlung: freies Land */
+  art: 'heimat' | 'ort' | 'nachbar' | 'siedlung';
   staerke?: number;
   verteidigung?: number;
   beute?: Beute;
@@ -19,6 +20,14 @@ export interface Ort {
   handel?: number;
   /** Textschlüssel, wofür der Ort bekannt ist. */
   bekannt?: string;
+  /** Name links vom Ort statt rechts, wenn es sonst zu eng wird. */
+  schild?: 'links';
+  /** Nur bei Siedlungen: so viele Leute finden dort Platz. */
+  platz?: number;
+  /** Nur bei Siedlungen: so viele Siedler braucht es für den Anfang. */
+  mindestSiedler?: number;
+  /** Nur bei Siedlungen: Eisen pro Kopf und Stunde (Raseneisen). */
+  eisenProKopf?: number;
 }
 
 export interface Daten {

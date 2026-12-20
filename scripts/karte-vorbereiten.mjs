@@ -1,10 +1,11 @@
 // Bereitet die Küsten- und Flussdaten von Natural Earth (gemeinfrei) für die Karte auf.
-// Aufruf: node scripts/karte-vorbereiten.mjs <land.geojson> <rivers.geojson>
+// Aufruf: node scripts/karte-vorbereiten.mjs <land.geojson> <rivers.geojson> <lakes.geojson>
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const [landPath, riverPath] = process.argv.slice(2);
-const BOX = { w: -9, e: 25, s: 47.5, n: 62 };
-const TOL = 0.012;
+const [landPath, riverPath, lakePath] = process.argv.slice(2);
+// Gleicher Ausschnitt wie das gemalte Kartenbild (scripts/hintergrund-malen.py)
+const BOX = { w: -26, e: 38, s: 34, n: 67 };
+const TOL = 0.015;
 
 function clipPoly(pts) {
   const edges = [
@@ -66,11 +67,26 @@ for (const f of JSON.parse(readFileSync(landPath, 'utf8')).features) {
 // Der Durchbruch bei Agger/Thyborøn entstand erst 1825 bei einer Sturmflut.
 land.push([[8.24, 56.81], [8.29, 56.79], [8.29, 56.64], [8.2, 56.56], [8.12, 56.55], [8.16, 56.64], [8.21, 56.74]]);
 
-const wanted = new Set(['Elbe', 'Rhine', 'Rhein', 'Weser', 'Ems', 'Oder', 'Thames', 'Tyne', 'Trent', 'Lek', 'Vistula', 'Wisła', 'Göta älv', 'Glomma']);
+// Große Seen (für Wege und Küstenlinien)
+const seen = [];
+for (const f of JSON.parse(readFileSync(lakePath, 'utf8')).features) {
+  if ((f.properties.scalerank ?? 9) > 4) continue;
+  const g = f.geometry; const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  for (const poly of polys) {
+    const c = clipPoly(poly[0]);
+    if (c.length < 3) continue;
+    const m = Math.floor(c.length / 2);
+    const s = [...simplify(c.slice(0, m + 1), TOL).slice(0, -1), ...simplify([...c.slice(m), c[0]], TOL).slice(0, -1)];
+    if (s.length >= 3) seen.push(s.map(r));
+  }
+}
+
+const wanted = new Set(['Elbe', 'Rhine', 'Rhein', 'Weser', 'Ems', 'Oder', 'Thames', 'Tyne', 'Trent', 'Lek', 'Waal', 'Maas', 'Vistula', 'Wisła', 'Göta älv', 'Glomma',
+  'Seine', 'Loire', 'Garonne', 'Shannon', 'Daugava', 'Neva', 'Svir', 'Volkhov', 'Msta', 'Dnipro', 'Tevere', 'Rhône', 'Guadalquivir']);
 const rivers = [];
 for (const f of JSON.parse(readFileSync(riverPath, 'utf8')).features) {
   const name = f.properties.name || f.properties.name_en || '';
-  if (!wanted.has(name) || f.properties.featurecla?.includes('Lake')) continue;
+  if (!wanted.has(name)) continue; // auch Linien durch Stauseen und Seen (z. B. Dnjepr)
   const g = f.geometry; const lines = g.type === 'LineString' ? [g.coordinates] : g.coordinates;
   for (const line of lines) {
     let seg = [];
@@ -82,5 +98,5 @@ for (const f of JSON.parse(readFileSync(riverPath, 'utf8')).features) {
 }
 const riversOut = rivers.map((l) => simplify(l, TOL).map(r)).filter((l) => l.length > 1);
 
-writeFileSync(new URL('../src/data/karte.json', import.meta.url), JSON.stringify({ quelle: 'Natural Earth (gemeinfrei)', box: BOX, land, fluesse: riversOut }));
-console.log('Landflächen:', land.length, 'Punkte:', land.reduce((a, l) => a + l.length, 0), 'Flussstücke:', riversOut.length);
+writeFileSync(new URL('../src/data/karte.json', import.meta.url), JSON.stringify({ quelle: 'Natural Earth (gemeinfrei)', box: BOX, land, seen, fluesse: riversOut }));
+console.log('Landflächen:', land.length, 'Seen:', seen.length, 'Punkte:', land.reduce((a, l) => a + l.length, 0), 'Flussstücke:', riversOut.length);

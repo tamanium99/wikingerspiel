@@ -35,9 +35,31 @@ for (let y = 0; y < NY; y++) {
     }
   }
 }
-// Flussmündungen, die in den Kartendaten fehlen (Länge, Breite)
+// Seen sind Wasser (in den Landflächen von Natural Earth nicht ausgespart)
+for (const poly of karte.seen ?? []) {
+  for (let y = 0; y < NY; y++) {
+    const lat = box.n - (y + 0.5) * DY; const xs = [];
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [x1, y1] = poly[j], [x2, y2] = poly[i];
+      if ((y1 > lat) !== (y2 > lat)) xs.push(x1 + ((lat - y1) * (x2 - x1)) / (y2 - y1));
+    }
+    xs.sort((a, b) => a - b);
+    for (let m = 0; m + 1 < xs.length; m += 2) {
+      const a = Math.max(0, Math.ceil(toX(xs[m]) - 0.5)), b = Math.min(NX - 1, Math.floor(toX(xs[m + 1]) - 0.5));
+      for (let x = a; x <= b; x++) land[y * NX + x] = 0;
+    }
+  }
+}
+// Wasserwege, die in den Kartendaten fehlen (Länge, Breite)
 const MUENDUNGEN = [
   [[8.6, 53.95], [9.0, 53.85], [9.4, 53.67], [9.7, 53.56], [9.83, 53.545]], // Unterelbe bis Hamburg
+  [[-0.3, 53.7], [-0.65, 53.7], [-0.87, 53.7], [-1.06, 53.8], [-1.08, 53.96]], // Humber und Ouse bis York
+  [[18.2, 59.32], [18.07, 59.325], [17.95, 59.33]], // Durchfahrt in den Mälaren (bei Stockholm)
+  [[31.4, 58.25], [31.38, 57.9], [31.2, 57.15], [30.53, 56.34], [30.75, 55.75], [31.4, 55.1], [31.88, 54.78], [32.05, 54.78]], // Lowat, Tragestrecke, Dnjepr bei Gnjosdowo
+  [[-1.4, 50.8], [-1.35, 50.92], [-1.31, 51.06]], // Itchen bis Winchester
+  [[0.0, 49.5], [0.25, 49.44], [0.5, 49.45], [0.8, 49.42], [1.1, 49.44]], // Seinemündung bis Rouen
+  [[-2.3, 47.25], [-2.15, 47.28], [-1.9, 47.28], [-1.55, 47.22]], // Loiremündung bis Nantes
+  [[12.15, 41.72], [12.25, 41.75], [12.45, 41.85], [12.5, 41.9]], // Tibermündung bis Rom
 ];
 // Flüsse als Wasser freischneiden
 for (const line of [...karte.fluesse, ...MUENDUNGEN]) {
@@ -62,12 +84,14 @@ function nearestWater(lat, lon) {
   throw new Error('Kein Wasser bei ' + lat + ',' + lon);
 }
 
-const kx = Math.cos((56 * Math.PI) / 180) * DX, ky = DY; // ungefähre Seitenlängen
+const ky = DY; // Seitenlänge Nord-Süd; Ost-West hängt von der Breite ab
+const KXZ = new Float32Array(NY).map((_, y) => Math.cos(((box.n - (y + 0.5) * DY) * Math.PI) / 180) * DX);
 function astar(s, g) {
   const N = NX * NY, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1);
   const si = s[1] * NX + s[0], gi = g[1] * NX + g[0]; dist[si] = 0;
   const heap = [[0, si]];
-  const h = (i) => Math.hypot(((i % NX) - g[0]) * kx, (Math.floor(i / NX) - g[1]) * ky);
+  const kmin = Math.min(...KXZ);
+  const h = (i) => Math.hypot(((i % NX) - g[0]) * kmin, (Math.floor(i / NX) - g[1]) * ky);
   const push = (e) => { heap.push(e); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
   while (heap.length) {
@@ -76,7 +100,7 @@ function astar(s, g) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue; const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= NX || yy >= NY) continue;
       const j = yy * NX + xx; if (land[j]) continue;
-      const nd = dist[i] + Math.hypot(dx * kx, dy * ky) * (1 + coastPenalty[j]);
+      const nd = dist[i] + Math.hypot(dx * KXZ[yy], dy * ky) * (1 + coastPenalty[j]);
       if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push([nd + h(j), j]); }
     }
   }

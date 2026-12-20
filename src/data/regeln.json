@@ -6,7 +6,8 @@
   },
   "wirtschaft": {
     "grundwachstumLeuteProStunde": 1,
-    "hoechstensLeute": 200,
+    "hoechstensLeute": 400,
+    "steuerSilberProKopfProStunde": 0.1,
     "nahrungProBauerProStunde": 0.3,
     "nahrungVerbrauchProKopfProStunde": 0.15,
     "nahrungLager": 2000,
@@ -39,5 +40,11 @@
       "schwach": 15,
       "mittel": 30
     }
+  },
+  "siedeln": {
+    "siedlerProSchiff": 40,
+    "nahrungProSiedler": 5,
+    "wachstumProStunde": 0.2,
+    "nahrungProKopfProStunde": 0.12
   }
 }

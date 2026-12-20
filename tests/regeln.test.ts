@@ -128,6 +128,16 @@ describe('Plündern', () => {
   });
 });
 
+describe('Steuern', () => {
+  it('jeder Einwohner zahlt Silber, mehr Leute bringen mehr', () => {
+    const st = neuesSpiel(D, START, 1);
+    const vorher = st.silber;
+    vorspulen(D, st, START + 24 * STD);
+    // 70 Leute am Anfang, 0,1 Silber pro Kopf und Stunde: mindestens 168 Silber am Tag
+    expect(st.silber - vorher).toBeGreaterThan(168);
+  });
+});
+
 describe('Handel und Schiffbau', () => {
   it('in Haithabu wird Silber gegen Eisen getauscht', () => {
     const st = neuesSpiel(D, START, 1);
@@ -168,5 +178,47 @@ describe('Wirtschaft', () => {
     expect(st.leute + st.krieger).toBeLessThanOrEqual(D.regeln.wirtschaft.hoechstensLeute + 1e-9);
     expect(st.leute).toBeGreaterThan(D.volk.start.leute);
     expect(st.nahrung).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('Große Karte, Nachbarn und Siedlungen', () => {
+  it('jeder Ort auf der Karte hat einen Seeweg von Lejre', () => {
+    const st = neuesSpiel(D, START, 1);
+    st.fahrten = 1;
+    for (const o of D.orte) if (o.art !== 'heimat') expect(fahrtDauer(D, st, o.id)).toBeGreaterThan(0);
+  });
+
+  it('Kaupang und Birka kann man nicht überfallen, nur dort handeln', () => {
+    const st = neuesSpiel(D, START, 1);
+    st.fahrten = 1;
+    expect(losfahren(D, st, 1, 'birka', 'ueberfall', 30)).toBe('fehler.nachbarFriedlich');
+    expect(losfahren(D, st, 1, 'kaupang', 'handel', 10, 50)).toBeNull();
+  });
+
+  it('Siedler gründen auf den Färöern eine Siedlung, die wächst und liefert', () => {
+    const st = neuesSpiel(D, START, 1);
+    st.fahrten = 1;
+    expect(losfahren(D, st, 1, 'faeroeer', 'siedeln', 5, 0, 10)).toBe('fehler.zuWenigSiedler');
+    const nahrung = st.nahrung, leute = st.leute;
+    expect(losfahren(D, st, 1, 'faeroeer', 'siedeln', 5, 0, 20)).toBeNull();
+    expect(st.leute).toBe(leute - 20);
+    expect(st.nahrung).toBe(nahrung - 100);
+    vorspulen(D, st, START + 2 * TAG);
+    expect(st.siedlungen.faeroeer.leute).toBeGreaterThan(20);
+    expect(st.siedlungen.faeroeer.leute).toBeLessThanOrEqual(50);
+    expect(st.meldungen.some((m) => m.art === 'siedlung' && m.neu)).toBe(true);
+  });
+
+  it('mit Siedlung ergibt ein großer Sprung dasselbe wie viele kleine Schritte', () => {
+    const a = neuesSpiel(D, START, 3);
+    a.fahrten = 1;
+    losfahren(D, a, 1, 'reykjavik', 'siedeln', 5, 0, 40);
+    a.nahrung += 300; // genug Vorrat, damit Lejre nicht hungert
+    const b = kopie(a);
+    vorspulen(D, a, START + 6 * TAG);
+    for (let t = START; t <= START + 6 * TAG; t += 11 * MIN + 7_000) vorspulen(D, b, t);
+    vorspulen(D, b, START + 6 * TAG);
+    for (const k of ['leute', 'krieger', 'nahrung', 'eisen', 'silber'] as const) expect(b[k]).toBeCloseTo(a[k], 3);
+    expect(b.siedlungen.reykjavik.leute).toBeCloseTo(a.siedlungen.reykjavik.leute, 3);
   });
 });

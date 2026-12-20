@@ -10,7 +10,8 @@ const SCHRITT = 10 * 60_000; // höchstens 10 Minuten am Stück rechnen
 
 export type Auftrag =
   | { art: 'ueberfall' | 'kundschaft'; ziel: string; abfahrt: number; ankunft: number; dauer: number }
-  | { art: 'handel'; ziel: string; abfahrt: number; ankunft: number; dauer: number; silber: number };
+  | { art: 'handel'; ziel: string; abfahrt: number; ankunft: number; dauer: number; silber: number }
+  | { art: 'siedeln'; ziel: string; abfahrt: number; ankunft: number; dauer: number; siedler: number };
 
 export interface Schiff {
   id: number;
@@ -41,7 +42,11 @@ export type Meldung =
   | { zeit: number; art: 'handelAbgelehnt'; schiff: string; ziel: string; silber: number }
   | { zeit: number; art: 'kundschaft'; schiff: string; ziel: string; schaetzung: Exclude<Schaetzung, 'unbekannt'> }
   | { zeit: number; art: 'heimkehr'; schiff: string; mannschaft: number; ladung: Beute }
-  | { zeit: number; art: 'schiffFertig'; schiff: string };
+  | { zeit: number; art: 'schiffFertig'; schiff: string }
+  | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean };
+
+/** Eine eigene Siedlung auf freiem Land (Färöer, Island, Dublin). */
+export interface Siedlung { leute: number }
 
 export interface Spielstand {
   version: 2;
@@ -55,6 +60,7 @@ export interface Spielstand {
   silber: number;
   schiffe: Schiff[];
   ziele: Record<string, ZielZustand>;
+  siedlungen: Record<string, Siedlung>;
   fahrten: number;
   naechsteSchiffNr: number;
   meldungen: Meldung[];
@@ -62,14 +68,24 @@ export interface Spielstand {
 
 export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.random() * 2 ** 31)): Spielstand {
   const s = d.volk.start;
-  const ziele: Record<string, ZielZustand> = {};
-  for (const o of d.orte) if (o.art === 'ort') ziele[o.id] = { anteil: 1, wachsamkeit: 0, seit: jetzt, wissen: null, handelsSperreBis: 0 };
-  return {
+  const st: Spielstand = {
     version: 2, seed, wuerfe: 0, jetzt,
     leute: s.leute, krieger: s.krieger, nahrung: s.nahrung, eisen: s.eisen, silber: s.silber,
     schiffe: [leeresSchiff(1, d.volk.schiffsnamen[0], 'daheim')],
-    ziele, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
+    ziele: {}, siedlungen: {}, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
   };
+  return ergaenzen(d, st);
+}
+
+/** Ergänzt einen älteren Spielstand um neue Orte und Siedlungen, damit er weiterläuft. */
+export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
+  st.siedlungen ??= {};
+  for (const o of d.orte) {
+    if ((o.art === 'ort' || o.art === 'nachbar') && !st.ziele[o.id]) {
+      st.ziele[o.id] = { anteil: 1, wachsamkeit: 0, seit: st.jetzt, wissen: null, handelsSperreBis: 0 };
+    }
+  }
+  return st;
 }
 
 function leeresSchiff(id: number, name: string, zustand: Schiff['zustand']): Schiff {
@@ -122,7 +138,11 @@ export function kannHandeln(d: Daten, st: Spielstand, zielId: string): string | 
 }
 
 function mannschaftUnterwegs(st: Spielstand): number {
-  return st.schiffe.reduce((a, s) => a + (s.zustand === 'hinfahrt' || s.zustand === 'heimfahrt' ? s.mannschaft : 0), 0);
+  return st.schiffe.reduce((a, s) => {
+    if (s.zustand !== 'hinfahrt' && s.zustand !== 'heimfahrt') return a;
+    const siedler = s.zustand === 'hinfahrt' && s.auftrag?.art === 'siedeln' ? s.auftrag.siedler : 0;
+    return a + s.mannschaft + siedler;
+  }, 0);
 }
 export function bevoelkerung(st: Spielstand): number {
   return st.leute + st.krieger + mannschaftUnterwegs(st);
@@ -163,7 +183,21 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
   st.nahrung += (bauern * w.nahrungProBauerProStunde - (alle + plus / 2) * w.nahrungVerbrauchProKopfProStunde) * h;
   st.nahrung = Math.max(0, Math.min(w.nahrungLager, st.nahrung));
   st.leute += plus;
+  // Steuern: jeder Einwohner zahlt etwas Silber, auch wer gerade auf Fahrt ist.
+  st.silber += (alle + plus / 2) * w.steuerSilberProKopfProStunde * h;
   st.eisen += ((w.grundEisenProStunde * d.volk.eigenesEisen) / 100) * h;
+
+  // Siedlungen wachsen bis zu ihrem Platz und liefern Nahrung, Silber und etwas Eisen nach Hause.
+  const sr = d.regeln.siedeln;
+  for (const [id, sd] of Object.entries(st.siedlungen)) {
+    const platz = ort(d, id).platz ?? 0;
+    const mehr = Math.max(0, Math.min(((sr.wachstumProStunde * d.volk.bevoelkerungswachstum) / 100) * h, platz - sd.leute));
+    const mittel = sd.leute + mehr / 2;
+    st.nahrung = Math.min(w.nahrungLager, st.nahrung + mittel * sr.nahrungProKopfProStunde * h);
+    st.silber += mittel * w.steuerSilberProKopfProStunde * h;
+    st.eisen += mittel * (ort(d, id).eisenProKopf ?? 0) * h;
+    sd.leute += mehr;
+  }
 }
 
 /** Rechnet den Spielstand bis zum Zeitpunkt "bis" weiter. Gibt die neuen Meldungen zurück. */
@@ -198,6 +232,8 @@ function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
       heimkehren(st, s, neu);
     } else if (s.auftrag!.art === 'ueberfall') {
       ueberfallen(d, st, s, neu);
+    } else if (s.auftrag!.art === 'siedeln') {
+      siedeln(d, st, s, neu);
     } else if (s.auftrag!.art === 'kundschaft') {
       const a = s.auftrag!;
       neu.push({ zeit: a.ankunft, art: 'kundschaft', schiff: s.name, ziel: a.ziel, schaetzung: erkunden(d, st, a.ziel, a.ankunft) });
@@ -284,7 +320,7 @@ function handeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
     zurueckSchicken(s);
     return;
   }
-  erkunden(d, st, a.ziel, a.ankunft);
+  if (ort(d, a.ziel).art === 'ort') erkunden(d, st, a.ziel, a.ankunft);
   const preis = ort(d, a.ziel).handel!;
   const eisen = Math.floor(a.silber / preis);
   const rest = a.silber - Math.round(eisen * preis);
@@ -293,13 +329,39 @@ function handeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
   zurueckSchicken(s);
 }
 
+function siedeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
+  const a = s.auftrag as Extract<Auftrag, { art: 'siedeln' }>;
+  const da = st.siedlungen[a.ziel];
+  const platz = ort(d, a.ziel).platz ?? 0;
+  const bleiben = Math.min(a.siedler, Math.max(0, Math.floor(platz - (da?.leute ?? 0))));
+  if (da) da.leute += bleiben; else st.siedlungen[a.ziel] = { leute: bleiben };
+  // Wer keinen Platz mehr findet, fährt wieder mit heim.
+  st.leute += a.siedler - bleiben;
+  neu.push({ zeit: a.ankunft, art: 'siedlung', schiff: s.name, ziel: a.ziel, siedler: bleiben, neu: !da });
+  zurueckSchicken(s);
+}
+
 // ---------- Befehle des Spielers ----------
 // Jeder Befehl gibt null zurück, wenn er geklappt hat, sonst einen Grund (Textschlüssel).
 
-export type Absicht = 'ueberfall' | 'handel' | 'kundschaft';
+export type Absicht = 'ueberfall' | 'handel' | 'kundschaft' | 'siedeln';
+
+/** Was man an einem Ort tun kann. */
+export function absichtenFuer(d: Daten, zielId: string): Absicht[] {
+  const o = ort(d, zielId);
+  if (o.art === 'siedlung') return ['siedeln'];
+  if (o.art === 'nachbar') return ['handel'];
+  if (o.art !== 'ort') return [];
+  return o.handel ? ['ueberfall', 'handel', 'kundschaft'] : ['ueberfall', 'kundschaft'];
+}
+
+/** Nahrung, die Siedler für den Anfang mitnehmen müssen. */
+export function siedlerNahrung(d: Daten, siedler: number): number {
+  return Math.ceil(siedler * d.regeln.siedeln.nahrungProSiedler);
+}
 
 export function losfahren(
-  d: Daten, st: Spielstand, schiffId: number, zielId: string, absicht: Absicht, mannschaft: number, silber = 0,
+  d: Daten, st: Spielstand, schiffId: number, zielId: string, absicht: Absicht, mannschaft: number, silber = 0, siedler = 0,
 ): string | null {
   const s = st.schiffe.find((x) => x.id === schiffId);
   if (!s || s.zustand !== 'daheim') return 'fehler.schiffNichtDa';
@@ -307,12 +369,26 @@ export function losfahren(
   const r = d.regeln.schiff;
   mannschaft = Math.floor(mannschaft);
   const mindestens = absicht === 'kundschaft' ? d.regeln.kundschaft.mannschaftMindestens : r.mannschaftMindestens;
-  if (o.art !== 'ort') return 'fehler.keinZiel';
+  if (!absichtenFuer(d, zielId).includes(absicht)) return o.art === 'nachbar' ? 'fehler.nachbarFriedlich' : 'fehler.keinZiel';
   if (mannschaft < mindestens) return 'fehler.zuWenigMannschaft';
   if (mannschaft > r.mannschaftHoechstens) return 'fehler.zuVielMannschaft';
   if (mannschaft > Math.floor(st.krieger)) return 'fehler.zuWenigKrieger';
   const dauer = fahrtDauer(d, st, zielId);
-  if (absicht !== 'handel') {
+  if (absicht === 'siedeln') {
+    siedler = Math.floor(siedler);
+    const sr = d.regeln.siedeln;
+    const platz = (o.platz ?? 0) - (st.siedlungen[zielId]?.leute ?? 0);
+    if (platz < 1) return 'fehler.siedlungVoll';
+    if (siedler < 1) return 'fehler.keineSiedler';
+    if (!st.siedlungen[zielId] && siedler < (o.mindestSiedler ?? 1)) return 'fehler.zuWenigSiedler';
+    if (siedler > sr.siedlerProSchiff) return 'fehler.zuVieleSiedler';
+    if (siedler > Math.floor(st.leute)) return 'fehler.zuWenigLeute';
+    const nahrung = siedlerNahrung(d, siedler);
+    if (nahrung > st.nahrung) return 'fehler.zuWenigNahrung';
+    st.leute -= siedler;
+    st.nahrung -= nahrung;
+    s.auftrag = { art: 'siedeln', ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer, siedler };
+  } else if (absicht !== 'handel') {
     s.auftrag = { art: absicht, ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer };
   } else {
     const grund = kannHandeln(d, st, zielId);

@@ -2,22 +2,35 @@
 import { DATEN as D, ort, weg } from '../core/daten';
 import { punktAufWeg } from '../core/geo';
 import {
-  type Absicht, aktuelleBeute, fahrtDauer, kannHandeln, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung, neuesSpiel,
-  schaetzung, schiffBauen, type Spielstand, vorspulen,
+  type Absicht, absichtenFuer, aktuelleBeute, ergaenzen, fahrtDauer, kannHandeln, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung,
+  neuesSpiel, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
 } from '../core/regeln';
 import { t } from '../i18n/text';
 import { type Ablage, alsDateiSichern, ausDateiLaden, laden, speichern } from '../speicher';
-import { Karte, type SchiffAnzeige } from './karte';
+import { Karte, type OrtBild, type SchiffAnzeige } from './karte';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const TESTMODUS = new URLSearchParams(location.search).has('test');
 const r = D.regeln;
 
 let ablage: Ablage = laden() ?? { stand: neuesSpiel(D, Date.now()), echtZeit: Date.now(), gesehenBis: Date.now() };
+ergaenzen(D, ablage.stand);
 let tempo = 1;
 let blattInhalt: (() => void) | null = null;
 const karte = new Karte($<HTMLCanvasElement>('#karte'));
 karte.orte = D.orte;
+
+/** Welches Bildchen ein Ort auf der Karte bekommt. */
+function ortsbild(id: string): OrtBild {
+  const o = ort(D, id);
+  if (o.art === 'heimat') return 'halle';
+  if (o.art === 'nachbar') return 'nachbar';
+  if (o.art === 'siedlung') return ablage.stand.siedlungen[id] ? 'siedlung' : 'land';
+  if (o.bekannt === 'bekannt.silber' || o.bekannt === 'bekannt.kleininsel') return 'kloster';
+  if ((o.staerke ?? 0) >= 5) return 'burg';
+  if ((o.staerke ?? 0) >= 4) return 'stadt';
+  return o.handel ? 'markt' : 'dorf';
+}
 karte.onOrtGetippt = (id) => (id === D.heimat ? zeigeLejre() : zeigeOrt(id));
 
 // ---------- Zeit ----------
@@ -48,6 +61,7 @@ function meldungText(m: Meldung): string {
     case 'kundschaft': return t('meldung.kundschaft', { schiff: m.schiff, ziel: name(m.ziel), wert: t('schaetzung.' + m.schaetzung) });
     case 'heimkehr': return t('meldung.heimkehr', { schiff: m.schiff, mannschaft: m.mannschaft });
     case 'schiffFertig': return t('meldung.schiffFertig', { schiff: m.schiff });
+    case 'siedlung': return t(m.neu ? 'meldung.siedlungNeu' : 'meldung.siedlungMehr', { schiff: m.schiff, ziel: name(m.ziel), siedler: m.siedler });
   }
 }
 
@@ -82,9 +96,11 @@ function schiffeZeichnen(st: Spielstand): void {
     const anteil = s.zustand === 'hinfahrt'
       ? (st.jetzt - s.auftrag.abfahrt) / s.auftrag.dauer
       : 1 - (st.jetzt - s.auftrag.ankunft) / s.auftrag.dauer;
-    anzeigen.push({ lage: punktAufWeg(w, anteil), weg: w, heim: s.zustand === 'heimfahrt' });
+    const heim = s.zustand === 'heimfahrt';
+    anzeigen.push({ lage: punktAufWeg(w, anteil), vor: punktAufWeg(w, anteil + (heim ? -0.01 : 0.01)), weg: w, heim });
   }
   karte.schiffe = anzeigen;
+  for (const o of D.orte) karte.bilder[o.id] = ortsbild(o.id);
 }
 
 // ---------- Blatt (Fenster unten) ----------
@@ -133,17 +149,21 @@ function zeigeOrt(id: string): void {
   const st = ablage.stand;
   const o = ort(D, id);
   const da = st.schiffe.some((s) => s.zustand === 'daheim');
-  const absichten: Absicht[] = o.handel ? ['ueberfall', 'handel', 'kundschaft'] : ['ueberfall', 'kundschaft'];
+  if (o.art === 'siedlung') { zeigeSiedlung(id); return; }
+  const absichten = absichtenFuer(D, id);
   const absicht = absichten.includes(gewaehlt[id]) ? gewaehlt[id] : absichten[0];
   const beute = aktuelleBeute(D, st, id);
   const wissen = schaetzung(st, id);
   const alter = wissen.schaetzung !== 'unbekannt' && wissen.alterMs > 3_600_000 ? ` <small>(${t('ort.wissenAlt', { zeit: dauerText(wissen.alterMs) })})</small>` : '';
+  const kampf = o.art === 'ort'
+    ? `${t('ort.schaetzung', { wert: `<b>${t('schaetzung.' + wissen.schaetzung)}</b>` })}${alter}<br>
+    ${beute >= 1 ? t('ort.beuteVoll') : t('ort.beuteErholt', { wert: Math.floor(beute * 100) })}<br>`
+    : '';
   let html = `<h2>${o.name}</h2>
-    <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}${t('ort.schaetzung', { wert: `<b>${t('schaetzung.' + wissen.schaetzung)}</b>` })}${alter}<br>
-    ${beute >= 1 ? t('ort.beuteVoll') : t('ort.beuteErholt', { wert: Math.floor(beute * 100) })}<br>
+    <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}${kampf}
     ${o.handel ? t('ort.handelPreis', { preis: o.handel }) + '<br>' : ''}
     ${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
-    <div class="wahl">${absichten.map((a) => `<button data-a="${a}" class="${a === absicht ? 'an' : ''}">${t('absicht.' + a)}</button>`).join('')}</div>
+    ${absichten.length > 1 ? '' : '<!--'}<div class="wahl">${absichten.map((a) => `<button data-a="${a}" class="${a === absicht ? 'an' : ''}">${t('absicht.' + a)}</button>`).join('')}</div>${absichten.length > 1 ? '' : '-->'}
     <p class="hinweis">${t('absicht.' + absicht + '.text', { ladung: r.schiff.ladung, tage: r.pluendern.handelsSperreTage })}</p>`;
   const sperre = absicht === 'handel' ? kannHandeln(D, st, id) : null;
   if (sperre) {
@@ -183,17 +203,62 @@ function zeigeOrt(id: string): void {
   });
 }
 
+function zeigeSiedlung(id: string): void {
+  const st = ablage.stand;
+  const o = ort(D, id);
+  const sd = st.siedlungen[id];
+  const sr = r.siedeln;
+  const frei = Math.max(0, Math.floor((o.platz ?? 0) - (sd?.leute ?? 0)));
+  const da = st.schiffe.some((s) => s.zustand === 'daheim');
+  const maxSiedler = Math.max(0, Math.min(sr.siedlerProSchiff, frei, Math.floor(st.leute), Math.floor(st.nahrung / sr.nahrungProSiedler)));
+  const min = sd ? 1 : (o.mindestSiedler ?? 1);
+  const vorschlag = Math.min(maxSiedler, Math.max(min, 20));
+  let html = `<h2>${o.name}</h2>
+    <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}
+    ${sd ? t('siedlung.stand', { leute: Math.floor(sd.leute), platz: o.platz ?? 0 }) : t('siedlung.frei', { platz: o.platz ?? 0, min: o.mindestSiedler ?? 1 })}<br>
+    ${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
+    <p class="hinweis">${t('siedlung.text', { nahrung: sr.nahrungProSiedler })}</p>`;
+  if (frei < 1) {
+    html += `<p class="fehler">${t('fehler.siedlungVoll')}</p>`;
+  } else {
+    html += schiffWahl(st);
+    if (da) {
+      html += `<label>${t('siedlung.siedler')}: <b id="siedler-zahl">${vorschlag}</b>
+        <input type="range" id="wahl-siedler" min="0" max="${maxSiedler}" value="${vorschlag}"></label>
+        <p id="siedler-nahrung">${t('siedlung.nahrung', { wert: siedlerNahrung(D, vorschlag) })}</p>
+        ${mannschaftWahl(st, r.schiff.mannschaftMindestens, r.schiff.mannschaftMindestens)}
+        <button id="los" class="haupt">${t('knopf.siedeln')}</button>`;
+    }
+    html += `<p class="fehler"></p>`;
+  }
+  blattOeffnen(html, () => zeigeSiedlung(id));
+  verbindeRegler('wahl-mann', 'mann-zahl');
+  verbindeRegler('wahl-siedler', 'siedler-zahl', (v) => { $('#siedler-nahrung').textContent = t('siedlung.nahrung', { wert: siedlerNahrung(D, v) }); });
+  document.getElementById('los')?.addEventListener('click', () => {
+    const schiff = Number(($('#wahl-schiff') as HTMLInputElement).value);
+    const mann = Number(($('#wahl-mann') as HTMLInputElement).value);
+    const siedler = Number(($('#wahl-siedler') as HTMLInputElement).value);
+    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, 'siedeln', mann, 0, siedler))) return;
+    blattSchliessen();
+    aktualisieren();
+  });
+}
+
 function zeigeLejre(): void {
   const st = ablage.stand;
   const w = r.wirtschaft, k = r.schiff.kosten;
   const nahrung = st.leute * w.nahrungProBauerProStunde - (st.leute + st.krieger + st.schiffe.reduce((a, s) => a + s.mannschaft, 0)) * w.nahrungVerbrauchProKopfProStunde;
   const eisen = (w.grundEisenProStunde * D.volk.eigenesEisen) / 100;
   const leute = (w.grundwachstumLeuteProStunde * D.volk.bevoelkerungswachstum) / 100;
+  const siedlungsLeute = Object.values(st.siedlungen).reduce((a, s) => a + s.leute, 0);
+  const steuer = (st.leute + st.krieger + st.schiffe.reduce((a, s) => a + s.mannschaft, 0) + siedlungsLeute) * w.steuerSilberProKopfProStunde;
+  const siedlungen = Object.entries(st.siedlungen).map(([id, s]) => `${ort(D, id).name}: ${Math.floor(s.leute)}`).join(', ');
   const maxAus = Math.max(0, Math.min(Math.floor(st.leute), Math.floor(st.eisen / w.eisenProKrieger)));
   const bauGrund = kannSchiffBauen(D, st);
   const html = `<h2>Lejre</h2>
     <p>${t('ort.heimat')} ${t('lejre.wirtschaft')}<br>
-    <small>${t('lejre.zuwachs', { nahrung: nahrung.toFixed(1), eisen: eisen.toFixed(1), leute: leute.toFixed(1) })}</small></p>
+    <small>${t('lejre.zuwachs', { nahrung: nahrung.toFixed(1), eisen: eisen.toFixed(1), leute: leute.toFixed(1), silber: steuer.toFixed(1) })}</small>
+    ${siedlungen ? `<br><small>${t('lejre.siedlungen', { liste: siedlungen })}</small>` : ''}</p>
     <h3>${t('lejre.ausruesten')}</h3>
     <p>${t('lejre.ausruestenText', { eisen: w.eisenProKrieger })}</p>
     <label>Anzahl: <b id="aus-zahl">${Math.min(maxAus, 5)}</b>
