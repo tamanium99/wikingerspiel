@@ -119,5 +119,7 @@
   "bekannt.rom": "Das Fernziel ganz am Ende. Wikinger haben Rom nie erreicht, aber 860 die Stadt Luni mit ihm verwechselt.",
   "bekannt.dublin": "Gute Bucht an der Liffey. Hier legten Wikinger 841 ein Schiffslager an.",
   "bekannt.faeroeer": "Kleine Inseln im Nordmeer, Zwischenstation nach Island.",
-  "bekannt.island": "Großes, fast leeres Land. Um 874 begann die Besiedlung."
+  "bekannt.island": "Großes, fast leeres Land. Um 874 begann die Besiedlung.",
+  "res.ruhm": "Ruhm",
+  "lejre.ruhm": "Ruhm {ruhm}: Erfolgreiche Überfälle machen dich bekannt. Dann schließen sich dir freie Krieger mit eigenen Waffen an, gerade etwa {krieger} am Tag. Niederlagen kosten Ruhm, und er verblasst langsam."
 }

@@ -61,6 +61,8 @@ export interface Spielstand {
   schiffe: Schiff[];
   ziele: Record<string, ZielZustand>;
   siedlungen: Record<string, Siedlung>;
+  /** Wie bekannt der Häuptling ist. Lockt freiwillige Krieger an. */
+  ruhm: number;
   fahrten: number;
   naechsteSchiffNr: number;
   meldungen: Meldung[];
@@ -72,7 +74,7 @@ export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.rando
     version: 2, seed, wuerfe: 0, jetzt,
     leute: s.leute, krieger: s.krieger, nahrung: s.nahrung, eisen: s.eisen, silber: s.silber,
     schiffe: [leeresSchiff(1, d.volk.schiffsnamen[0], 'daheim')],
-    ziele: {}, siedlungen: {}, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
+    ziele: {}, siedlungen: {}, ruhm: 0, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
   };
   return ergaenzen(d, st);
 }
@@ -80,6 +82,7 @@ export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.rando
 /** Ergänzt einen älteren Spielstand um neue Orte und Siedlungen, damit er weiterläuft. */
 export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
   st.siedlungen ??= {};
+  st.ruhm ??= 0;
   for (const o of d.orte) {
     if ((o.art === 'ort' || o.art === 'nachbar') && !st.ziele[o.id]) {
       st.ziele[o.id] = { anteil: 1, wachsamkeit: 0, seit: st.jetzt, wissen: null, handelsSperreBis: 0 };
@@ -179,12 +182,20 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
   if (st.nahrung > 0 && alle < w.hoechstensLeute) {
     plus = Math.min(((w.grundwachstumLeuteProStunde * d.volk.bevoelkerungswachstum) / 100) * h, w.hoechstensLeute - alle);
   }
+  // Ruhm verblasst langsam. Solange er da ist, schließen sich freie Krieger mit eigenen Waffen an.
+  const ru = d.regeln.ruhm;
+  const k = ru.abbauProTag / 24;
+  const ruhmSumme = k > 0 ? (st.ruhm * (1 - Math.exp(-k * h))) / k : st.ruhm * h;
+  st.ruhm *= Math.exp(-k * h);
+  const zulauf = Math.min((ruhmSumme * ru.kriegerProRuhmProTag) / 24, Math.max(0, w.hoechstensLeute - alle - plus));
+  const mittel = alle + plus / 2 + zulauf / 2;
   const bauern = st.leute + plus / 2;
-  st.nahrung += (bauern * w.nahrungProBauerProStunde - (alle + plus / 2) * w.nahrungVerbrauchProKopfProStunde) * h;
+  st.nahrung += (bauern * w.nahrungProBauerProStunde - mittel * w.nahrungVerbrauchProKopfProStunde) * h;
   st.nahrung = Math.max(0, Math.min(w.nahrungLager, st.nahrung));
   st.leute += plus;
+  st.krieger += zulauf;
   // Steuern: jeder Einwohner zahlt etwas Silber, auch wer gerade auf Fahrt ist.
-  st.silber += (alle + plus / 2) * w.steuerSilberProKopfProStunde * h;
+  st.silber += mittel * w.steuerSilberProKopfProStunde * h;
   st.eisen += ((w.grundEisenProStunde * d.volk.eigenesEisen) / 100) * h;
 
   // Siedlungen wachsen bis zu ihrem Platz und liefern Nahrung, Silber und etwas Eisen nach Hause.
@@ -289,14 +300,17 @@ function ueberfallen(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void 
     const gesamt = voll.silber + voll.eisen + voll.nahrung;
     genommen = gesamt > 0 ? (silber + eisen + nahrung) / gesamt : beuteAnteil;
     neu.push({ zeit, art: 'sieg', schiff: s.name, ziel: a.ziel, verluste, beute: { ...s.ladung } });
+    st.ruhm += (ort(d, a.ziel).staerke ?? 1) * d.regeln.ruhm.proStaerkeBeiSieg + silber * d.regeln.ruhm.proSilberBeute;
     zurueckSchicken(s);
   } else if (verhaeltnis >= p.knappVerlorenAb) {
     const verluste = Math.min(s.mannschaft, Math.round(s.mannschaft * (0.35 + (1 - verhaeltnis) * 1.2)));
     s.mannschaft -= verluste;
+    st.ruhm = Math.max(0, st.ruhm + d.regeln.ruhm.knappVerloren);
     neu.push({ zeit, art: 'knapp', schiff: s.name, ziel: a.ziel, verluste, ueberlebende: s.mannschaft });
     if (s.mannschaft > 0) zurueckSchicken(s);
     else schiffVerlieren(st, s);
   } else {
+    st.ruhm = Math.max(0, st.ruhm + d.regeln.ruhm.totalverlust);
     neu.push({ zeit, art: 'totalverlust', schiff: s.name, ziel: a.ziel, mannschaft: s.mannschaft });
     schiffVerlieren(st, s);
   }
@@ -334,7 +348,8 @@ function siedeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
   const da = st.siedlungen[a.ziel];
   const platz = ort(d, a.ziel).platz ?? 0;
   const bleiben = Math.min(a.siedler, Math.max(0, Math.floor(platz - (da?.leute ?? 0))));
-  if (da) da.leute += bleiben; else st.siedlungen[a.ziel] = { leute: bleiben };
+  if (da) da.leute += bleiben;
+  else { st.siedlungen[a.ziel] = { leute: bleiben }; st.ruhm += d.regeln.ruhm.siedlungGegruendet; }
   // Wer keinen Platz mehr findet, fährt wieder mit heim.
   st.leute += a.siedler - bleiben;
   neu.push({ zeit: a.ankunft, art: 'siedlung', schiff: s.name, ziel: a.ziel, siedler: bleiben, neu: !da });

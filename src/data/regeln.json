@@ -46,5 +46,14 @@
     "nahrungProSiedler": 5,
     "wachstumProStunde": 0.2,
     "nahrungProKopfProStunde": 0.12
+  },
+  "ruhm": {
+    "proStaerkeBeiSieg": 3,
+    "proSilberBeute": 0.005,
+    "knappVerloren": -2,
+    "totalverlust": -6,
+    "siedlungGegruendet": 4,
+    "abbauProTag": 0.03,
+    "kriegerProRuhmProTag": 0.2
   }
 }

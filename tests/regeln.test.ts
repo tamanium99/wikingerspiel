@@ -222,3 +222,19 @@ describe('Große Karte, Nachbarn und Siedlungen', () => {
     expect(b.siedlungen.reykjavik.leute).toBeCloseTo(a.siedlungen.reykjavik.leute, 3);
   });
 });
+
+describe('Ruhm', () => {
+  it('ein Sieg bringt Ruhm, Ruhm bringt freiwillige Krieger und verblasst', () => {
+    const st = neuesSpiel(D, START, 5);
+    expect(losfahren(D, st, 1, 'reric', 'ueberfall', 30)).toBeNull();
+    vorspulen(D, st, START + 4 * MIN);
+    expect(st.ruhm).toBe(0);
+    vorspulen(D, st, START + 6 * MIN);
+    const ruhm = st.ruhm;
+    expect(ruhm).toBeGreaterThan(2);
+    const krieger = st.krieger;
+    vorspulen(D, st, START + 10 * TAG);
+    expect(st.ruhm).toBeLessThan(ruhm);
+    expect(st.krieger).toBeGreaterThan(krieger + 2);
+  });
+});

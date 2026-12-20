@@ -73,7 +73,7 @@ function uhrzeit(ms: number): string {
 
 function leisteZeichnen(st: Spielstand): void {
   const werte: [string, number][] = [
-    ['res.leute', st.leute], ['res.krieger', st.krieger], ['res.nahrung', st.nahrung], ['res.eisen', st.eisen], ['res.silber', st.silber],
+    ['res.leute', st.leute], ['res.krieger', st.krieger], ['res.nahrung', st.nahrung], ['res.eisen', st.eisen], ['res.silber', st.silber], ['res.ruhm', st.ruhm],
   ];
   $('#leiste').innerHTML = werte.map(([k, v]) => `<div><small>${t(k)}</small><b>${Math.floor(v)}</b></div>`).join('');
 }
@@ -258,7 +258,8 @@ function zeigeLejre(): void {
   const html = `<h2>Lejre</h2>
     <p>${t('ort.heimat')} ${t('lejre.wirtschaft')}<br>
     <small>${t('lejre.zuwachs', { nahrung: nahrung.toFixed(1), eisen: eisen.toFixed(1), leute: leute.toFixed(1), silber: steuer.toFixed(1) })}</small>
-    ${siedlungen ? `<br><small>${t('lejre.siedlungen', { liste: siedlungen })}</small>` : ''}</p>
+    ${siedlungen ? `<br><small>${t('lejre.siedlungen', { liste: siedlungen })}</small>` : ''}
+    <br><small>${t('lejre.ruhm', { ruhm: Math.floor(st.ruhm), krieger: ((st.ruhm * r.ruhm.kriegerProRuhmProTag)).toFixed(1) })}</small></p>
     <h3>${t('lejre.ausruesten')}</h3>
     <p>${t('lejre.ausruestenText', { eisen: w.eisenProKrieger })}</p>
     <label>Anzahl: <b id="aus-zahl">${Math.min(maxAus, 5)}</b>
