@@ -53,7 +53,7 @@ button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 #test { position: absolute; right: 8px; bottom: 8px; z-index: 4; background: #fff8; padding: 4px 6px; border-radius: 6px; font-size: 12px; }
 #test button { min-height: 30px; padding: 2px 8px; margin-left: 4px; }
 #test button.an { background: var(--rot); color: #fff; }
-.wahl { display: flex; gap: 6px; margin: 10px 0 4px; }
+.wahl { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
 .wahl button { flex: 1; padding: 8px 4px; font-size: 14px; }
 .wahl button.an { background: var(--tinte); color: var(--papier); border-color: var(--tinte); }
 .tafeln { display: flex; gap: 8px; }
@@ -178,3 +178,14 @@ label.haken input { width: 22px; height: 22px; accent-color: var(--rot); }
   #schlacht .s-befehle { padding: 0; flex-wrap: wrap; }
   #schlacht .s-befehle button { flex: 1 1 45%; }
 }
+
+/* Ereignisse: Knopf, solange eine Entscheidung offen ist, und die Möglichkeiten im Fenster */
+#knopf-entscheidung {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 4; max-width: calc(100% - 24px);
+  padding: 10px 16px; border-radius: 22px; border: 2px solid #e8c26a; background: var(--rot); color: #fff; font-weight: bold;
+  box-shadow: 0 2px 10px rgba(0,0,0,.4); animation: entscheidung-puls 1.6s ease-in-out infinite;
+}
+@keyframes entscheidung-puls { 50% { box-shadow: 0 0 0 6px rgba(232,194,106,.45), 0 2px 10px rgba(0,0,0,.4); } }
+.entscheidung-wahl { margin: 10px 0; }
+.entscheidung-wahl button { width: 100%; }
+.entscheidung-wahl small { display: block; margin-top: 3px; line-height: 1.35; }

@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// Diese Prüfungen gelten ohne Ereignisse (die prüft tests/ereignisse.test.ts)
+vi.mock('../src/core/schalter', async (echt) => {
+  const s = await echt<typeof import('../src/core/schalter')>();
+  return { ...s, an: (n: string) => n !== 'ereignisse' && s.an(n) };
+});
 import { DATEN as D, datenFuer, ort, VOELKER, weg } from '../src/core/daten';
 import {
   absichtenFuer, aktuelleBeute, beherrschteLaender, fahrtDauer, kannHandeln, kriegerAusruesten, losfahren, neuesSpiel, schaetzung, schiffBauen,

@@ -1,0 +1,22 @@
+{
+  "_hinweis": "Schutzgeld (Danegeld) und Winterlager. Belege: Paris 845 zahlte 7000 Pfund Silber, England zahlte ab 991 immer wieder. Winterlager: Noirmoutier 843, Thanet 850, Sheppey 851, Dublin.",
+  "schutzgeld": {
+    "ruhmMindestens": 20,
+    "ruhmGewicht": 0.01,
+    "besiegtFaktor": 1.25,
+    "druckAb": 0.7,
+    "druckSicher": 1.6,
+    "zahlungAnteil": 0.5,
+    "anteilWeg": 0.5,
+    "wachsamkeitFaktor": 0.25,
+    "ruhmProStaerke": 1,
+    "ruhmBeiWeigerung": -1,
+    "tributAnteilProTag": 0.05,
+    "tributTage": 5
+  },
+  "winterlager": {
+    "reichweiteKm": 700,
+    "dauerFaktor": 0.6,
+    "siedlungMindestLeute": 20
+  }
+}

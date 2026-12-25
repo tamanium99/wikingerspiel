@@ -1,0 +1,189 @@
+{
+  "_hinweis": "Ereignisse mit Entscheidungen. Ein Ereignis streichen: aus der Liste löschen. gewicht = wie oft es vorkommt. bedingung = Mindestwerte (siege, klostersiege, fahrten, ruhm, silber, nahrung, leute, krieger) oder nahrungUnter (Höchstwert) oder schiffAufSee / platzFuerSchiff / ziel (reich, koenig). kosten werden bezahlt und müssen da sein. folgen: silber, nahrung, eisen, leute, krieger, ruhm, waren, anteil (Teil vom Vorrat, z. B. -0.1 = ein Zehntel weg), silberZiel (Teil der Beute des Ziels), schiff, sturmStunden, ladungVerlust, mannschaftVerlust, kriegerZuLeute, zielVerraten, zielWache, friedenTage. wurf = Glück mit chance, sonst schlecht. standard = was das Spiel nach Ablauf der Frist nimmt. Zahlen wachsen mit der Zahl der Fahrten (stufe), außer bei stufe: false.",
+  "ersteNachStunden": 2,
+  "erstes": "skalde",
+  "abstandStundenMin": 24,
+  "abstandStundenMax": 48,
+  "fristStunden": 24,
+  "stufeProFahrt": 0.08,
+  "stufeHoechstens": 6,
+  "ereignisse": [
+    {
+      "id": "haendler", "gewicht": 10, "wiederholungNachTagen": 5,
+      "bedingung": { "silber": 70 },
+      "standard": "ablehnen",
+      "wahl": [
+        { "id": "kaufen", "kosten": { "silber": 120 }, "folgen": { "waren": { "schwerter": 8 } } },
+        { "id": "feilschen", "kosten": { "silber": 70 }, "wurf": { "chance": 0.55, "gut": { "waren": { "schwerter": 8 } }, "schlecht": { "waren": { "schwerter": 3 } } } },
+        { "id": "ablehnen", "folgen": {} }
+      ]
+    },
+    {
+      "id": "skalde", "gewicht": 10, "wiederholungNachTagen": 6,
+      "bedingung": { "siege": 1 },
+      "standard": "fortschicken",
+      "wahl": [
+        { "id": "bezahlen", "kosten": { "silber": 80 }, "folgen": { "ruhm": 8 } },
+        { "id": "festmahl", "kosten": { "nahrung": 60 }, "folgen": { "ruhm": 3 } },
+        { "id": "fortschicken", "folgen": {} }
+      ]
+    },
+    {
+      "id": "koenigsbote", "gewicht": 9, "wiederholungNachTagen": 5,
+      "bedingung": { "siege": 2, "ziel": "koenig" },
+      "standard": "ablehnen",
+      "wahl": [
+        { "id": "annehmen", "folgen": { "silberZiel": 0.35, "friedenTage": 6 } },
+        { "id": "mehrFordern", "wurf": { "chance": 0.5, "gut": { "silberZiel": 0.7, "friedenTage": 6 }, "schlecht": { "zielWache": 1, "ruhm": 2 } } },
+        { "id": "ablehnen", "folgen": { "ruhm": 2 } }
+      ]
+    },
+    {
+      "id": "sturm", "gewicht": 12, "wiederholungNachTagen": 2, "fristStunden": 2,
+      "bedingung": { "schiffAufSee": true },
+      "standard": "schutz",
+      "wahl": [
+        { "id": "schutz", "folgen": { "sturmStunden": 8 } },
+        { "id": "weiter", "wurf": { "chance": 0.6, "gut": {}, "schlecht": { "sturmStunden": 3, "ladungVerlust": 0.4, "mannschaftVerlust": 0.1 } } },
+        { "id": "opfern", "kosten": { "silber": 30 }, "wurf": { "chance": 0.75, "gut": {}, "schlecht": { "sturmStunden": 4 } } }
+      ]
+    },
+    {
+      "id": "ernte", "gewicht": 6, "wiederholungNachTagen": 4,
+      "bedingung": { "nahrungUnter": 1500 },
+      "sofort": { "folgen": { "nahrung": 150 } }
+    },
+    {
+      "id": "missernte", "gewicht": 6, "wiederholungNachTagen": 5,
+      "bedingung": { "nahrung": 100 },
+      "standard": "hinnehmen",
+      "wahl": [
+        { "id": "kaufen", "kosten": { "silber": 100 }, "folgen": {} },
+        { "id": "rauben", "kosten": { "krieger": 10 }, "wurf": { "chance": 0.7, "gut": { "krieger": 10, "nahrung": 120, "ruhm": 1 }, "schlecht": { "krieger": 6, "anteil": { "nahrung": -0.3 } } } },
+        { "id": "hinnehmen", "folgen": { "anteil": { "nahrung": -0.35 } } }
+      ]
+    },
+    {
+      "id": "gefangener", "gewicht": 10, "wiederholungNachTagen": 3,
+      "bedingung": { "siege": 1, "ziel": "reich" },
+      "standard": "verkaufen",
+      "wahl": [
+        { "id": "glauben", "wurf": { "chance": 0.75, "gut": { "zielVerraten": true }, "schlecht": { "zielWache": 1 } } },
+        { "id": "verkaufen", "folgen": { "silber": 40 } },
+        { "id": "freilassen", "folgen": { "ruhm": 2 } }
+      ]
+    },
+    {
+      "id": "jungeMaenner", "gewicht": 9, "wiederholungNachTagen": 3,
+      "bedingung": { "ruhm": 4 },
+      "standard": "aufsFeld",
+      "wahl": [
+        { "id": "mitnehmen", "kosten": { "nahrung": 40 }, "folgen": { "krieger": 10 } },
+        { "id": "aufsFeld", "folgen": { "leute": 10 } }
+      ]
+    },
+    {
+      "id": "thing", "gewicht": 8, "wiederholungNachTagen": 6,
+      "bedingung": { "krieger": 30, "fahrten": 3 },
+      "standard": "nachgeben",
+      "wahl": [
+        { "id": "nachgeben", "folgen": { "kriegerZuLeute": 10, "ruhm": -2 } },
+        { "id": "hart", "wurf": { "chance": 0.6, "gut": { "ruhm": 4 }, "schlecht": { "anteil": { "leute": -0.1 }, "ruhm": -1 } } },
+        { "id": "geschenke", "kosten": { "silber": 80 }, "folgen": { "ruhm": 2 } }
+      ]
+    },
+    {
+      "id": "fieber", "gewicht": 7, "wiederholungNachTagen": 6,
+      "bedingung": { "leute": 40 },
+      "standard": "abwarten",
+      "wahl": [
+        { "id": "heilerin", "kosten": { "silber": 50 }, "wurf": { "chance": 0.8, "gut": {}, "schlecht": { "anteil": { "leute": -0.03, "krieger": -0.03 } } } },
+        { "id": "abwarten", "wurf": { "chance": 0.4, "gut": { "anteil": { "leute": -0.02 } }, "schlecht": { "anteil": { "leute": -0.1, "krieger": -0.08 } } } }
+      ]
+    },
+    {
+      "id": "opferfest", "gewicht": 8, "wiederholungNachTagen": 5,
+      "standard": "keins",
+      "wahl": [
+        { "id": "gross", "kosten": { "nahrung": 150 }, "folgen": { "ruhm": 10 } },
+        { "id": "klein", "kosten": { "nahrung": 50 }, "folgen": { "ruhm": 3 } },
+        { "id": "keins", "folgen": { "ruhm": -2 } }
+      ]
+    },
+    {
+      "id": "fehde", "gewicht": 8, "wiederholungNachTagen": 6,
+      "bedingung": { "leute": 50 },
+      "standard": "nichts",
+      "wahl": [
+        { "id": "krieger", "folgen": { "krieger": 8, "anteil": { "leute": -0.06 } } },
+        { "id": "bauern", "folgen": { "silber": 120, "ruhm": -3 } },
+        { "id": "schlichten", "kosten": { "silber": 60 }, "folgen": { "ruhm": 4 } },
+        { "id": "nichts", "wurf": { "chance": 0.5, "gut": {}, "schlecht": { "anteil": { "leute": -0.04, "krieger": -0.04 } } } }
+      ]
+    },
+    {
+      "id": "schiffbauer", "gewicht": 8, "wiederholungNachTagen": 6, "stufe": false,
+      "bedingung": { "platzFuerSchiff": true, "silber": 150 },
+      "standard": "ablehnen",
+      "wahl": [
+        { "id": "kaufen", "kosten": { "silber": 220, "eisen": 30 }, "folgen": { "schiff": 1 } },
+        { "id": "ablehnen", "folgen": {} }
+      ]
+    },
+    {
+      "id": "wal", "gewicht": 5, "wiederholungNachTagen": 5,
+      "bedingung": { "nahrungUnter": 1500 },
+      "sofort": { "folgen": { "nahrung": 200 } }
+    },
+    {
+      "id": "moench", "gewicht": 9, "wiederholungNachTagen": 4,
+      "bedingung": { "klostersiege": 1 },
+      "standard": "loesegeld",
+      "wahl": [
+        { "id": "loesegeld", "folgen": { "silber": 150 } },
+        { "id": "mehrFordern", "wurf": { "chance": 0.5, "gut": { "silber": 320 }, "schlecht": { "ruhm": -2 } } },
+        { "id": "taufe", "folgen": { "silber": 220, "ruhm": -4 } }
+      ]
+    },
+    {
+      "id": "schatz", "gewicht": 6, "wiederholungNachTagen": 6,
+      "standard": "teilen",
+      "wahl": [
+        { "id": "behalten", "folgen": { "silber": 150, "ruhm": -2 } },
+        { "id": "teilen", "folgen": { "silber": 75, "ruhm": 2 } },
+        { "id": "vergraben", "folgen": { "ruhm": 6 } }
+      ]
+    },
+    {
+      "id": "geaechtet", "gewicht": 7, "wiederholungNachTagen": 5,
+      "bedingung": { "siege": 1 },
+      "standard": "abweisen",
+      "wahl": [
+        { "id": "aufnehmen", "wurf": { "chance": 0.7, "gut": { "krieger": 12 }, "schlecht": { "krieger": 12, "ruhm": -4, "silber": -60 } } },
+        { "id": "abweisen", "folgen": {} }
+      ]
+    },
+    {
+      "id": "waraeger", "gewicht": 6, "wiederholungNachTagen": 7,
+      "bedingung": { "krieger": 40, "fahrten": 5 },
+      "standard": "ablehnen",
+      "wahl": [
+        { "id": "schicken", "kosten": { "krieger": 15 }, "folgen": { "silber": 400, "ruhm": 3 } },
+        { "id": "ablehnen", "folgen": {} }
+      ]
+    },
+    {
+      "id": "raseneisen", "gewicht": 6, "wiederholungNachTagen": 4,
+      "sofort": { "folgen": { "eisen": 40 } }
+    },
+    {
+      "id": "hochzeit", "gewicht": 6, "wiederholungNachTagen": 8,
+      "bedingung": { "ruhm": 10 },
+      "standard": "ablehnen",
+      "wahl": [
+        { "id": "annehmen", "kosten": { "silber": 100 }, "folgen": { "krieger": 15, "ruhm": 4 } },
+        { "id": "ablehnen", "folgen": { "ruhm": -1 } }
+      ]
+    }
+  ]
+}

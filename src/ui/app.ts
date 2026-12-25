@@ -13,6 +13,11 @@ import { Karte, type OrtBild, type SchiffAnzeige } from './karte';
 import { type Aufstellung, schlachtAufstellen, schlachtWeiter, ueberlebende } from '../core/schlacht';
 import { SchlachtAnsicht } from './schlacht';
 import { type Aufgabe, AUFGABEN, fortschritt, offeneAufgaben } from '../core/saga';
+import { anfuehrerImSchiff, anfuehrerKnoepfe, anfuehrerMeldung, anfuehrerTafel, anfuehrerWahl, gewaehlterAnfuehrer, titelKurz, titelTafel } from './anfuehrer';
+import { anfuehrerVon, wirkung } from '../core/anfuehrer';
+import { kannWinterlager, naheWinterlager, SCHUTZGELD, schutzgeldSumme, tributAktiv, tributProTag, WINTERLAGER, winterlager, winterlagerSetzen } from '../core/schutzgeld';
+import { an } from '../core/schalter';
+import { entscheidungKnopf, entscheidungZeigen, ereignisMeldungText, ereignisseVerbinden, friedenHinweis } from './ereignisse';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const TESTMODUS = new URLSearchParams(location.search).has('test');
@@ -90,8 +95,13 @@ function meldungText(m: Meldung): string {
     case 'siedlung': return t(m.neu ? 'meldung.siedlungNeu' : 'meldung.siedlungMehr', { schiff: m.schiff, ziel: name(m.ziel), siedler: m.siedler });
     case 'rivale': return t('meldung.rivale', { volk: VOELKER.find((v) => v.id === m.volk)?.name ?? '', ziel: name(m.ziel) });
     case 'warnung': return t('meldung.warnung', { ziel: name(m.ziel), stunden: m.stunden });
+    case 'schutzgeld': return t('meldung.schutzgeld', { schiff: m.schiff, ziel: name(m.ziel), silber: m.silber, tribut: m.tributProTag, tage: m.tage });
+    case 'schutzgeldAbgelehnt': return t('meldung.schutzgeldAbgelehnt', { schiff: m.schiff, ziel: name(m.ziel) });
+    case 'tributEnde': return t(m.gebrochen ? 'meldung.tributGebrochen' : 'meldung.tributEnde', { ziel: name(m.ziel) });
     case 'land': return t('meldung.land', { land: LAENDER.find((l) => l.id === m.land)?.name ?? '' });
     case 'saga': return t('meldung.saga', { titel: t('saga.' + m.aufgabe).split(':')[0], silber: m.silber });
+    case 'anfuehrerTot': case 'anfuehrerStufe': case 'titel': return anfuehrerMeldung(m) ?? '';
+    case 'ereignis': return ereignisMeldungText(m);
   }
 }
 
@@ -109,7 +119,8 @@ function leisteZeichnen(st: Spielstand): void {
   const werte: [string, number][] = [
     ['res.leute', st.leute], ['res.krieger', st.krieger], ['res.nahrung', st.nahrung], ['res.eisen', st.eisen], ['res.silber', st.silber], ['res.ruhm', st.ruhm],
   ];
-  $('#leiste').innerHTML = werte.map(([k, v]) => `<div><small>${t(k)}</small><b>${Math.floor(v)}</b></div>`).join('');
+  $('#leiste').innerHTML = werte.map(([k, v]) => `<div><small>${t(k)}</small><b>${Math.floor(v)}</b></div>`).join('')
+    + (titelKurz(st) ? `<div class="titel-leiste"><small>${t('res.titel')}</small><b>${titelKurz(st)}</b></div>` : '');
 }
 
 function schiffeZeichnen(st: Spielstand): void {
@@ -118,7 +129,7 @@ function schiffeZeichnen(st: Spielstand): void {
     if (s.zustand === 'hinfahrt' && s.auftrag) text = t('schiff.hinfahrt', { ziel: ort(D, s.auftrag.ziel).name, zeit: dauerText(s.auftrag.ankunft - st.jetzt) });
     if (s.zustand === 'heimfahrt') text = t('schiff.heimfahrt', { zeit: dauerText(s.heimkehr - st.jetzt) });
     if (s.zustand === 'imBau') text = t('schiff.imBau', { zeit: dauerText(s.bauFertig - st.jetzt) });
-    const mann = s.mannschaft ? ` · ${s.mannschaft} ${t('res.krieger')}` : '';
+    const mann = (s.mannschaft ? ` · ${s.mannschaft} ${t('res.krieger')}` : '') + anfuehrerImSchiff(st, s.id);
     const knoepfe = s.zustand === 'wartet' && s.auftrag
       ? `<span class="schiff-knoepfe"><button class="klein haupt" data-schlacht="${s.id}">${t('knopf.schlachtFuehren')}</button>
          <button class="klein" data-rechnen="${s.id}">${t('knopf.ausrechnen')}</button>
@@ -249,17 +260,19 @@ function zeigeOrt(id: string): void {
     ${beute >= 1 ? t('ort.beuteVoll') : t('ort.beuteErholt', { wert: Math.floor(beute * 100) })}<br>`
     : '';
   let html = `<h2>${o.name}</h2>
-    <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}${kampf}
-    ${landZeile(id)}${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
+    <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}${lagerZeilen(id)}${kampf}
+    ${landZeile(id)}${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}${friedenHinweis(st, id)}</p>
     ${absichten.length > 1 ? '' : '<!--'}<div class="wahl">${absichten.map((a) => `<button data-a="${a}" class="${a === absicht ? 'an' : ''}">${t('absicht.' + a)}</button>`).join('')}</div>${absichten.length > 1 ? '' : '-->'}
     <p class="hinweis">${t('absicht.' + absicht + '.text', { ladung: r.schiff.ladung, tage: r.pluendern.handelsSperreTage })}</p>`;
   const sperre = absicht === 'handel' ? kannHandeln(D, st, id) : null;
   if (sperre) {
     html += `<p class="fehler">${t(sperre)}</p>`;
   } else {
-    const flotte = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'handel' || absicht === 'verstaerken';
+    const flotte = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'handel' || absicht === 'verstaerken' || absicht === 'schutzgeld';
+    if (absicht === 'schutzgeld') html += `<p class="hinweis">${t('ort.schutzgeldSumme', { silber: schutzgeldSumme(D, st, id), tribut: Math.round(tributProTag(D, id)), tage: SCHUTZGELD.tributTage })}</p>`;
     const imHafen = st.schiffe.filter((x) => x.zustand === 'daheim').length;
     html += schiffWahl(st, flotte);
+    if (da) html += anfuehrerWahl(st);
     if (absicht === 'handel') html += marktTafel(st, id);
     if (da && absicht === 'handel') {
       const maxSilber = Math.floor(st.silber);
@@ -280,7 +293,7 @@ function zeigeOrt(id: string): void {
         </select></label>`;
     }
     if (da) {
-      const vorschlag = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'verstaerken' ? r.schiff.mannschaftHoechstens : absicht === 'handel' ? 10 : r.kundschaft.mannschaftMindestens;
+      const vorschlag = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'verstaerken' || absicht === 'schutzgeld' ? r.schiff.mannschaftHoechstens : absicht === 'handel' ? 10 : r.kundschaft.mannschaftMindestens;
       const min = absicht === 'kundschaft' ? r.kundschaft.mannschaftMindestens : r.schiff.mannschaftMindestens;
       html += mannschaftWahl(st, flotte ? vorschlag * imHafen : vorschlag, min, flotte ? imHafen : 1);
       if (absicht === 'erobern') {
@@ -312,6 +325,7 @@ function zeigeOrt(id: string): void {
   verbindeRegler('wahl-garnison', 'garnison-zahl');
   verbindeRegler('wahl-silber', 'silber-zahl');
   if (besitz) besitzKnoepfe(id);
+  lagerKnopf(id, () => zeigeOrt(id));
   document.querySelectorAll<HTMLInputElement>('#blatt input.verkauf').forEach((el) => verbindeRegler(el.id, el.id + '-zahl'));
   document.getElementById('wahl-kaufen')?.addEventListener('change', (e) => {
     handelWahl[id] = { kaufen: (e.target as HTMLSelectElement).value || null };
@@ -329,7 +343,7 @@ function zeigeOrt(id: string): void {
     const selbst = (absicht === 'ueberfall' || absicht === 'erobern') && !!($('#wahl-selbst') as HTMLInputElement | null)?.checked;
     if (absicht === 'ueberfall' || absicht === 'erobern') ablage.einstellungen.selbstKaempfen = selbst;
     const garnison = absicht === 'erobern' ? Number(($('#wahl-garnison') as HTMLInputElement).value) : 0;
-    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber, 0, { verkaufen, kaufen, selbst, garnison, begleiter }))) return;
+    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber, 0, { verkaufen, kaufen, selbst, garnison, begleiter, anfuehrer: gewaehlterAnfuehrer() }))) return;
     blattSchliessen();
     aktualisieren();
   });
@@ -348,7 +362,7 @@ function zeigeSiedlung(id: string): void {
   let html = `<h2>${o.name}</h2>
     <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}
     ${sd ? t('siedlung.stand', { leute: Math.floor(sd.leute), platz: o.platz ?? 0 }) : t('siedlung.frei', { platz: o.platz ?? 0, min: o.mindestSiedler ?? 1 })}<br>
-    ${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
+    ${lagerZeilen(id)}${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
     <p class="hinweis">${t('siedlung.text', { nahrung: sr.nahrungProSiedler })}</p>`;
   if (frei < 1) {
     html += `<p class="fehler">${t('fehler.siedlungVoll')}</p>`;
@@ -364,6 +378,7 @@ function zeigeSiedlung(id: string): void {
     html += `<p class="fehler"></p>`;
   }
   blattOeffnen(html, () => zeigeSiedlung(id));
+  lagerKnopf(id, () => zeigeSiedlung(id));
   verbindeRegler('wahl-mann', 'mann-zahl');
   verbindeRegler('wahl-siedler', 'siedler-zahl', (v) => { $('#siedler-nahrung').textContent = t('siedlung.nahrung', { wert: siedlerNahrung(D, v) }); });
   document.getElementById('los')?.addEventListener('click', () => {
@@ -373,6 +388,30 @@ function zeigeSiedlung(id: string): void {
     if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, 'siedeln', mann, 0, siedler))) return;
     blattSchliessen();
     aktualisieren();
+  });
+}
+
+/** Tribut und Winterlager im Ortsfenster (Schutzgeld-Neuerung). */
+function lagerZeilen(id: string): string {
+  const st = ablage.stand;
+  let html = '';
+  const tr = tributAktiv(st, id);
+  if (tr) html += t('ort.tribut', { silber: Math.round(tr.proStunde * 24), zeit: dauerText(tr.bis - st.jetzt) }) + '<br>';
+  if (!an('winterlager')) return html;
+  const lager = winterlager(D, st);
+  const nahe = naheWinterlager(D, st, id);
+  if (lager === id) html += `<b>${t('ort.winterlagerHier')}</b> <button id="winterlager" data-w="aus">${t('knopf.winterlagerAus')}</button><br>`;
+  else if (!kannWinterlager(D, st, id)) html += `<button id="winterlager" data-w="an">${t('knopf.winterlager')}</button> <small>${t('ort.winterlagerText', { km: WINTERLAGER.reichweiteKm, prozent: Math.round((1 - WINTERLAGER.dauerFaktor) * 100) })}</small><br>`;
+  if (nahe) html += t('ort.naheWinterlager', { lager: ort(D, nahe).name }) + '<br>';
+  return html;
+}
+
+function lagerKnopf(id: string, neuZeigen: () => void): void {
+  const knopf = document.getElementById('winterlager');
+  knopf?.addEventListener('click', () => {
+    if (fehlerZeigen(winterlagerSetzen(D, ablage.stand, knopf.dataset.w === 'aus' ? null : id))) return;
+    speichern(ablage);
+    neuZeigen();
   });
 }
 
@@ -419,6 +458,8 @@ function zeigeLejre(): void {
       <input type="range" id="wahl-aus" min="0" max="${maxAus}" value="${Math.min(maxAus, 5)}"></label>
     <button id="ausruesten" ${maxAus ? '' : 'disabled'}>${t('knopf.ausruesten')}</button>
     ${st.lager.schwerter ? `<button id="ausruesten-schwert" class="klein">${t('knopf.ausruestenSchwert', { n: Math.min(st.lager.schwerter, Math.floor(st.leute)) })}</button>` : ''}
+    ${titelTafel(st)}
+    ${anfuehrerTafel(st, dauerText)}
     ${laenderTafel(st)}
     ${sagaTafel(st)}
     <h3>${t('lager.titel', { belegt: lagerBelegt(st.lager), platz: LAGERPLATZ })}</h3>
@@ -434,6 +475,7 @@ function zeigeLejre(): void {
     ${bauGrund ? `<p class="hinweis">${t(bauGrund)}</p>` : ''}
     <p class="fehler"></p>`;
   blattOeffnen(html, zeigeLejre);
+  anfuehrerKnoepfe(st, fehlerZeigen, () => { aktualisieren(); zeigeLejre(); });
   verbindeRegler('wahl-aus', 'aus-zahl');
   $('#ausruesten').addEventListener('click', () => {
     if (fehlerZeigen(kriegerAusruesten(D, ablage.stand, Number(($('#wahl-aus') as HTMLInputElement).value)))) return;
@@ -510,7 +552,7 @@ function aufstellungFuer(schiffId: number): Aufstellung | null {
   return {
     seed: (st.seed ^ (s.auftrag.abfahrt >>> 0) ^ s.id) >>> 0,
     krieger: s.mannschaft,
-    staerke: D.volk.kampfStaerke,
+    staerke: D.volk.kampfStaerke * wirkung(anfuehrerVon(st, s.id), 'kraft'),
     hoechstensTrupps: Math.min(r.schlacht.truppsHoechstens, r.schlacht.truppsGrund + r.schlacht.truppsProSchiff * (s.verband?.length ?? 0)),
     feind: verteidigung(D, st, o.id),
     ort: o.kampf ?? 'dorf',
@@ -554,6 +596,7 @@ function aktualisieren(): void {
   leisteZeichnen(st);
   schiffeZeichnen(st);
   karte.zeichnen();
+  entscheidungKnopf();
   if (Date.now() - letztesSpeichern > 3000) { speichern(ablage); letztesSpeichern = Date.now(); }
 }
 
@@ -629,7 +672,11 @@ function start(): void {
   const wegMs = Date.now() - ablage.echtZeit;
   nachrechnen(Date.now());
   const ungesehen = ablage.stand.meldungen.filter((m) => m.zeit > ablage.gesehenBis);
-  if (ungesehen.length) zeigeBericht(ungesehen, t('bericht.titel'), wegMs > 60_000 ? t('bericht.weg', { zeit: dauerText(wegMs) }) : '');
+  const bericht = () => zeigeBericht(ungesehen, t('bericht.titel'), wegMs > 60_000 ? t('bericht.weg', { zeit: dauerText(wegMs) }) : '');
+  // Eine offene Entscheidung kommt zuerst, danach der Bericht
+  ereignisseVerbinden({ D, stand: () => ablage.stand, blattOeffnen, blattSchliessen, blattOffen: () => !$('#blatt').hidden, dauerText,
+    fertig: () => { aktualisieren(); speichern(ablage); } });
+  if (!entscheidungZeigen(ungesehen.length ? bericht : undefined) && ungesehen.length) bericht();
   ablage.gesehenBis = ablage.stand.jetzt;
   speichern(ablage);
   aktualisieren();

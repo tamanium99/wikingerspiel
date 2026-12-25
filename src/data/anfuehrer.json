@@ -1,0 +1,21 @@
+{
+  "_hinweis": "Anführer: Namen, Beinamen (Texte in de.json unter beiname.*), Eigenschaften und Zahlen. Wirkung = start + proStufe × (Stufe − 1).",
+  "namen": ["Björn", "Ragnar", "Ivar", "Halfdan", "Ubbe", "Sigurd", "Harald", "Olaf", "Thorkell", "Eirik", "Leif", "Gunnar", "Hakon", "Ketil", "Ulf", "Sven", "Knut", "Asbjörn", "Hrolf", "Thorfinn", "Egil", "Orm", "Grim", "Arne", "Sigtrygg", "Guthrum", "Hastein", "Torstein", "Ingvar", "Styrbjörn", "Hemming", "Godfred", "Rorik", "Weland", "Oddr", "Kolbein"],
+  "beinamen": ["kuehn", "eisenseite", "knochenlos", "blauzahn", "gabelbart", "schweigsam", "rotbart", "weitgereist", "schlangenauge", "stark", "breitschulter", "rot", "silberhand", "alt", "hartrat", "einaeugig", "wellenreiter", "schwarz", "grimmig", "lachend"],
+  "eigenschaften": {
+    "seefahrer": { "fahrt": { "start": 0.92, "proStufe": -0.03 } },
+    "berserker": { "kraft": { "start": 1.12, "proStufe": 0.05 }, "verluste": { "start": 1.3, "proStufe": -0.03 } },
+    "haendler": { "preis": { "start": 1.06, "proStufe": 0.03 } },
+    "listig": { "kraft": { "start": 1.03, "proStufe": 0.02 }, "erkunden": true },
+    "vorsichtig": { "verluste": { "start": 0.85, "proStufe": -0.05 } }
+  },
+  "stufen": [0, 4, 10, 20, 35],
+  "erfahrung": { "ueberfall": 2, "sieg": 2, "handel": 2, "kundschaft": 1, "siedeln": 1, "verstaerken": 1 },
+  "bewerber": {
+    "anzahl": 3,
+    "erneuernTage": 3,
+    "stufeZwei": 0.25,
+    "stufeDrei": 0.05
+  },
+  "kosten": { "silber": 150, "proStufe": 100 }
+}
