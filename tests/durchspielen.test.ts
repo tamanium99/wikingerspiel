@@ -13,6 +13,9 @@ import { angebot, basis, istMarkt, kaufpreis, lagerBelegt, verkaufspreis } from 
 import { rang } from '../src/core/titel';
 import warenDaten from '../src/data/waren.json';
 import { zahlChance } from '../src/core/schutzgeld';
+import { artWerte, befestigen, befestigungKosten, gefolgeAnwerben, gefolgeMoeglich, platzFuerMann } from '../src/core/ausbau';
+import { an } from '../src/core/schalter';
+import { eisenVerkaufen, ersetzbar, nahrungProStunde, sichereGarnison } from '../src/core/regeln';
 
 const START = Date.UTC(2026, 11, 26, 8, 0);
 const STD = 3_600_000, TAG = 24 * STD;
@@ -29,6 +32,13 @@ export interface Kennzahlen {
   ausBeute: number; ausSchutzgeld: number; ausSaga: number; ausHandel: number;
   tag7: { silber: number; volk: number; schiffe: number; ruhm: number } | null;
   blicke: number;
+  /** Gegenangriffe auf eigene Orte: gehalten (auch zurückgeschlagen) und verloren (auch aufgegeben) */
+  gehalten: number; ortVerloren: number;
+  /** Tag, an dem zum ersten Mal 400 Leute erreicht sind */
+  tag400: number | null;
+  /** Silber für die neuen Dinge: Schiffsarten (Aufpreis), Wall, Gefolgsleute; Erlös aus Eisen daheim */
+  fuerSchiffe: number; fuerWall: number; fuerGefolge: number; ausEisen: number;
+  knorr: number; drache: number; waelle: number; gefolge: number;
 }
 
 /** Alles, was man hat, in Silber: Kasse, Lager, Ladung und Handelsgeld unterwegs */
@@ -83,7 +93,37 @@ function spielzug(d: Daten, st: Spielstand, weise: Spielweise, z: Kennzahlen): v
   const eisenProMann = d.regeln.wirtschaft.eisenProKrieger * d.volk.ausruestungKosten;
   // 2. Schiff bauen, wenn es geht und Silber übrig ist
   if (weise !== 'handel' || st.schiffe.length < 3) {
-    if (!kannSchiffBauen(d, st) && st.silber > d.regeln.schiff.kosten.silber + 100) schiffBauen(d, st);
+    const art = !an('schiffsarten') ? 'karve' : weise === 'handel' ? 'knorr'
+      : st.krieger >= 90 && st.silber > artWerte(d, 'drache').kosten.silber + 500 ? 'drache' : 'karve';
+    const kosten = artWerte(d, art).kosten.silber;
+    if (!kannSchiffBauen(d, st, art) && st.silber > kosten + 100 && !schiffBauen(d, st, art)) {
+      z.fuerSchiffe += kosten - d.regeln.schiff.kosten.silber;
+      if (art === 'knorr') z.knorr++;
+      if (art === 'drache') z.drache++;
+    }
+  }
+  // Alle Plätze belegt: eine Karve gegen ein größeres Schiff tauschen, wenn genug Silber da ist
+  if (an('schiffsarten') && st.schiffe.length >= hoechstensSchiffe(d, st)) {
+    const art = weise === 'handel' ? 'knorr' : 'drache';
+    const alt = ersetzbar(d, st, art);
+    const k = artWerte(d, art).kosten;
+    if (alt && (alt.art ?? 'karve') === 'karve' && st.silber > k.silber + 1500 && (weise === 'handel' || st.krieger >= 60) && !schiffBauen(d, st, art, alt.id)) {
+      z.fuerSchiffe += k.silber; if (art === 'knorr') z.knorr++; else z.drache++;
+    }
+  }
+  // Silber ausgeben: Wall um eigene Orte, Gefolgsleute anwerben, Eisen-Überschuss daheim verkaufen
+  for (const id of Object.keys(st.besitz)) {
+    const k = befestigungKosten(d, ort(d, id).staerke ?? 1);
+    if (an('befestigung') && st.silber > k.silber + 800 && st.eisen > k.eisen + 60 && !befestigen(d, st, id, ort(d, id).staerke ?? 1)) { z.fuerWall += k.silber; z.waelle++; }
+  }
+  // Gefolgsleute nur, wenn das Essen reicht
+  if (weise !== 'handel' && st.silber > 1500 && (nahrungProStunde(d, st) > 3 || st.nahrung > 600)) {
+    const n = Math.min(gefolgeMoeglich(d, st), Math.floor((st.silber - 1500) / d.regeln.gefolge.silberProMann));
+    if (n > 0 && !gefolgeAnwerben(d, st, n)) { z.fuerGefolge += n * d.regeln.gefolge.silberProMann; z.gefolge += n; }
+  }
+  if (an('eisenDaheim') && st.eisen > 500) {
+    const vorher = st.silber;
+    if (!eisenVerkaufen(st, st.eisen - 300)) z.ausEisen += st.silber - vorher;
   }
   // Freies Land zum Besiedeln
   const sd = weise === 'handel' ? undefined : d.orte.find((o) => o.art === 'siedlung' && d.wege[`${d.heimat}>${o.id}`] && (o.platz ?? 0) - (st.siedlungen[o.id]?.leute ?? 0) >= 20
@@ -154,10 +194,16 @@ function spielzug(d: Daten, st: Spielstand, weise: Spielweise, z: Kennzahlen): v
     if (weise === 'handel') { handelZiel(); continue; }
     if (d.volk.eigenesEisen < 50 && st.eisen < 40 && st.leute > 30 && st.silber > 200 && handelZiel()) continue;
     if (weise === 'gemischt' && lagerBelegt(st.lager) > 200 && handelZiel()) continue;
+    // Schwache Garnison verstärken
+    if (weise === 'gemischt' && an('garnisonSicher')) {
+      const schwach = Object.entries(st.besitz).find(([id, b]) => b.garnison < sichereGarnison(d, st, id) * 0.9);
+      const mann = Math.min(Math.floor(st.krieger), platzFuerMann(d, st, [s.id]));
+      if (schwach && mann >= 20 && !losfahren(d, st, s.id, schwach[0], 'verstaerken', mann)) continue;
+    }
 
     // Überfall oder Einnehmen
     const flotte = st.krieger >= 70 ? daheim.slice(0, Math.min(daheim.length, Math.floor(st.krieger / 40) - 1)) : [];
-    const mann = Math.min(Math.floor(st.krieger), d.regeln.schiff.mannschaftHoechstens * (1 + flotte.length));
+    const mann = Math.min(Math.floor(st.krieger), platzFuerMann(d, st, [s.id, ...flotte]));
     if (mann < 10) break;
     const kraft = mann * d.volk.kampfStaerke;
     let best: { id: string; wert: number; erobern: boolean } | null = null;
@@ -169,7 +215,7 @@ function spielzug(d: Daten, st: Spielstand, weise: Spielweise, z: Kennzahlen): v
       if (kraft < v * 1.4) continue;
       const h = fahrtDauer(d, st, o.id) / STD;
       const wert = beuteWert(d, st, o.id, d.regeln.schiff.ladung * (1 + flotte.length)) / (2 * h + 1);
-      const garn = mindestGarnison(d, o.id) + 5;
+      const garn = garnisonFuer(d, st, o.id);
       const kosten = d.regeln.staedte.kostenSilberProStaerke * (o.staerke ?? 1);
       const erobern = weise === 'gemischt' && abs.includes('erobern') && Object.keys(st.besitz).length < 4 && (o.staerke ?? 1) >= 2
         && mann - garn >= 15 && kraft - garn >= v * 1.5 && st.silber >= kosten + 150;
@@ -183,12 +229,20 @@ function spielzug(d: Daten, st: Spielstand, weise: Spielweise, z: Kennzahlen): v
       if (sg && !losfahren(d, st, s.id, sg.id, 'schutzgeld', mann, 0, 0, { begleiter: flotte, anfuehrer: frei })) continue;
     }
     if (!best) { if (weise === 'gemischt') handelZiel(); continue; }
-    const garnison = best.erobern ? mindestGarnison(d, best.id) + 5 : undefined;
+    const garnison = best.erobern ? garnisonFuer(d, st, best.id) : undefined;
     const r = losfahren(d, st, s.id, best.id, best.erobern ? 'erobern' : 'ueberfall', mann, 0, 0, { begleiter: flotte, garnison, anfuehrer: frei });
     if (r) throw new Error(`losfahren ${best.id}: ${r}`);
   }
   // 6. Eingenommene Orte: Handel als Schwerpunkt, Ausfall bei starker Garnison
   for (const b of Object.values(st.besitz)) b.schwerpunkt = st.schiffe.length >= hoechstensSchiffe(d, st) ? 'handel' : 'werft';
+  // Wird das Essen knapp, liefert der erste Ort Nahrung
+  const erster = Object.values(st.besitz)[0];
+  if (erster && st.nahrung < 400 && nahrungProStunde(d, st) < 0) erster.schwerpunkt = 'landwirtschaft';
+}
+
+/** Garnison beim Einnehmen: mit neuer Regel die empfohlene Zahl, sonst wie früher knapp über dem Mindestmaß */
+function garnisonFuer(d: Daten, st: Spielstand, id: string): number {
+  return an('garnisonSicher') ? sichereGarnison(d, st, id) : mindestGarnison(d, id) + 5;
 }
 
 /** Wann der Spieler nachsieht: Stunden des Tages (Standard: viermal am Tag, „ein paar Blicke“) */
@@ -202,6 +256,7 @@ export function durchspielen(volk: string, seed: number, weise: Spielweise, blic
     volk, weise, seed, silber: 0, silberVerdient: 0, leute: 0, krieger: 0, volkGesamt: 0, schiffe: 0, eisen: 0, nahrung: 0,
     siege: 0, knapp: 0, verloren: 0, schiffeVerloren: 0, handel: 0, handelErloes: 0, schutzgeld: 0, besitz: 0, siedlungen: 0, titel: 0,
     saga: 0, ruhm: 0, ereignisse: 0, anfuehrer: 0, tagErsterBesitz: null, tagErsterTitel: null, ausBeute: 0, ausSchutzgeld: 0, ausSaga: 0, ausHandel: 0, tag7: null, blicke: blicke.length,
+    gehalten: 0, ortVerloren: 0, tag400: null, fuerSchiffe: 0, fuerWall: 0, fuerGefolge: 0, ausEisen: 0, knorr: 0, drache: 0, waelle: 0, gefolge: 0,
   };
   let vorher = vermoegen(st);
   const zeiten: number[] = [];
@@ -218,12 +273,14 @@ export function durchspielen(volk: string, seed: number, weise: Spielweise, blic
       if (m.art === 'totalverlust') { z.verloren++; z.schiffeVerloren++; }
       if (m.art === 'handel') { z.handel++; z.handelErloes += m.erloes; }
       if (m.art === 'schutzgeld') { z.schutzgeld++; z.ausSchutzgeld += m.silber; }
+      if (m.art === 'angriff') { if (m.ausgang === 'gehalten' || m.ausgang === 'zurueckgeschlagen') z.gehalten++; else z.ortVerloren++; }
       if (m.art === 'eingenommen' && z.tagErsterBesitz === null) z.tagErsterBesitz = Math.round((m.zeit - START) / TAG * 10) / 10;
       if (m.art === 'titel' && z.tagErsterTitel === null) z.tagErsterTitel = Math.round((m.zeit - START) / TAG * 10) / 10;
     }
     for (const k of ['silber', 'leute', 'krieger', 'nahrung', 'eisen', 'ruhm'] as const) {
       if (!Number.isFinite(st[k]) || st[k] < -1e-6) throw new Error(`${volk} Tag ${(t - START) / TAG}: ${k} = ${st[k]}`);
     }
+    if (z.tag400 === null && bevoelkerung(st) >= d.regeln.wirtschaft.hoechstensLeute - 0.5) z.tag400 = Math.round((t - START) / TAG * 10) / 10;
     const h0 = vermoegen(st);
     spielzug(d, st, weise, z);
     vorher = vermoegen(st);
@@ -263,6 +320,8 @@ describe('Durchspielen: 30 Tage je Volk', () => {
         expect(z.titel).toBeGreaterThanOrEqual(1);
         expect(z.volkGesamt).toBeGreaterThan(100);
         expect(z.silberVerdient).toBeGreaterThan(1000);
+        // Mit der empfohlenen Garnison halten die Orte meistens
+        if (an('garnisonSicher')) expect(z.gehalten).toBeGreaterThan(z.ortVerloren * 3);
       }
       // Vergleich: nur Überfälle und nur Handel
       for (const [weise, blicke] of [['gemischt', BLICKE_VIEL], ['raub', BLICKE_WENIG], ['handel', BLICKE_WENIG]] as const) {
@@ -275,9 +334,10 @@ describe('Durchspielen: 30 Tage je Volk', () => {
   }
   afterAll(() => {
     console.table(alle.map((z) => ({
-      volk: z.volk, weise: z.weise, blicke: z.blicke, seed: z.seed, t7silber: z.tag7?.silber, t7volk: z.tag7?.volk, t7ruhm: z.tag7?.ruhm, t7schiffe: z.tag7?.schiffe, silber: z.silber, verdient: z.silberVerdient, volkGes: z.volkGesamt, krieger: z.krieger,
-      schiffe: z.schiffe, siege: z.siege, knapp: z.knapp, totalverl: z.verloren, handel: z.handel, hErl: z.handelErloes, schutzg: z.schutzgeld, ausBeute: z.ausBeute, ausSchutz: z.ausSchutzgeld, ausSaga: z.ausSaga,
-      besitz: z.besitz, siedl: z.siedlungen, titel: z.titel, tagTitel1: z.tagErsterTitel, tagBesitz1: z.tagErsterBesitz, saga: z.saga, ruhm: z.ruhm, ereign: z.ereignisse,
+      volk: z.volk.slice(0, 4), weise: z.weise.slice(0, 4), bl: z.blicke, seed: z.seed, t7silber: z.tag7?.silber, silber: z.silber, verdient: z.silberVerdient,
+      volkGes: z.volkGesamt, tag400: z.tag400, krieger: z.krieger, eisen: z.eisen, nahrung: z.nahrung, siege: z.siege, knapp: z.knapp, totalv: z.verloren,
+      besitz: z.besitz, gehalten: z.gehalten, ortWeg: z.ortVerloren, knorr: z.knorr, drache: z.drache, waelle: z.waelle, gefolge: z.gefolge,
+      ausgaben: z.fuerSchiffe + z.fuerWall + z.fuerGefolge, ausEisen: Math.round(z.ausEisen), siedl: z.siedlungen, titel: z.titel, saga: z.saga, ruhm: z.ruhm,
     })));
   });
 });

@@ -119,11 +119,14 @@ let blase: HTMLDivElement | null = null;
 let aktuell: Schritt | null = null;
 let geschichteOffen = false;
 let lauf = false;
+/** Erst nach der Volkswahl gibt es Hinweise */
+let volkGewaehlt = true;
+let volkWahlGesehen = false;
 
 /** Start: nach der Volkswahl die Geschichte zeigen, danach die Hinweise. */
 export function einstiegVerbinden(v: { D: Daten; karte: Karte; stand: () => Spielstand; volkGewaehlt: boolean }): void {
   if (!an('einstieg')) return;
-  D = v.D; karte = v.karte; stand = v.stand;
+  D = v.D; karte = v.karte; stand = v.stand; volkGewaehlt = v.volkGewaehlt;
   const m = merken();
   // Wer schon länger spielt, bekommt keine Anfangshilfen mehr
   if (stand().fahrten > 2 && !m.erledigt.includes('ziel')) { m.erledigt = SCHRITTE.map((s) => s.id); sichern(m); }
@@ -206,7 +209,15 @@ function lage(): Lage {
 function pruefen(): void {
   if (!D) return;
   const m = merken();
-  if (m.aus || geschichteOffen || document.getElementById('schlacht')) { zeigen(null); return; }
+  // Keine Blase über dem Fenster „Volk wählen“ (sie verdeckt sonst am Handy den Text)
+  const volkWahlOffen = !!document.querySelector('#blatt:not([hidden]) .volk-wahl');
+  if (volkWahlOffen) volkWahlGesehen = true;
+  else if (!volkGewaehlt && volkWahlGesehen) {
+    // Fenster ohne Neustart geschlossen (dasselbe Volk gewählt): jetzt geht es los
+    volkGewaehlt = true;
+    if (stand().fahrten === 0 && !m.geschichte.includes(D.volk.id)) { geschichteZeigen(); return; }
+  }
+  if (m.aus || !volkGewaehlt || volkWahlOffen || geschichteOffen || document.getElementById('schlacht')) { zeigen(null); return; }
   const l = lage();
   let neu: Schritt | null = null;
   for (const s of SCHRITTE) {

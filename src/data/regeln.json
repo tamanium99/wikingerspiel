@@ -54,7 +54,8 @@
     "totalverlust": -6,
     "siedlungGegruendet": 4,
     "abbauProTag": 0.05,
-    "kriegerProRuhmProTag": 0.2
+    "kriegerProRuhmProTag": 0.2,
+    "zulaufHoechstensProTag": 10
   },
   "staedte": {
     "garnisonProStaerke": 8,
@@ -85,7 +86,9 @@
     "ausfallPauseFaktor": 2,
     "zufallSpanne": 0.15,
     "schiffeProWerft": 1,
-    "warnungStunden": 6
+    "warnungStunden": 6,
+    "mindestGarnisonAnteil": 0.4,
+    "sicherChance": 0.85
   },
   "schlacht": {
     "truppsGrund": 3,
@@ -101,5 +104,44 @@
     "reichweiteKmStart": 900,
     "reichweiteKmProFahrt": 150,
     "reichweiteKmHoechstens": 3000
+  },
+  "schiffsarten": {
+    "_hinweis": "Karve = gewöhnliches Schiff (Werte unter schiff). Knorr: breites Handels- und Siedlerschiff. Drache: großes Langschiff für viele Männer (wie die Skuldelev-Langschiffe, 60 bis 70 Ruderer).",
+    "knorr": {
+      "mannschaft": 20,
+      "ladung": 1800,
+      "siedler": 60,
+      "kosten": {
+        "silber": 800,
+        "eisen": 40,
+        "leute": 20
+      },
+      "bauzeitStunden": 8
+    },
+    "drache": {
+      "mannschaft": 70,
+      "ladung": 800,
+      "siedler": 40,
+      "kosten": {
+        "silber": 1800,
+        "eisen": 160,
+        "leute": 60
+      },
+      "bauzeitStunden": 12
+    },
+    "ersetzenErloes": 0.3
+  },
+  "befestigung": {
+    "_hinweis": "Einmal je Ort: Erdwall mit Holzpalisade wie bei den dänischen Ringburgen (um 980). Gilt erst nach der Bauzeit und geht mit dem Ort verloren.",
+    "silberProStaerke": 800,
+    "eisenProStaerke": 20,
+    "mauerFaktor": 2.25,
+    "bauzeitStunden": 24
+  },
+  "gefolge": {
+    "_hinweis": "Erfahrene Krieger mit eigenen Waffen, die für Silber in die Gefolgschaft treten (Lið). Es warten nur wenige, neue kommen langsam nach.",
+    "silberProMann": 60,
+    "hoechstensWartend": 15,
+    "nachschubProTag": 6
   }
 }

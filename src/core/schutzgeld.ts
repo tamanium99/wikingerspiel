@@ -68,7 +68,7 @@ export function schutzgeldFordern(d: Daten, st: Spielstand, s: Schiff, neu: Meld
   const beuteAnteil = aktuelleBeute(d, st, a.ziel, zeit);
   const wache = aktuelleWachsamkeit(d, st, a.ziel, zeit);
   if (wurf < zahlChance(d, st, a.ziel, s.mannschaft, zeit)) {
-    const silber = Math.min(ladungVon(d, s), schutzgeldSumme(d, st, a.ziel, zeit));
+    const silber = Math.min(ladungVon(d, s, st), schutzgeldSumme(d, st, a.ziel, zeit));
     s.ladung = { silber, nahrung: 0, eisen: 0 };
     s.waren = {};
     z.anteil = Math.max(0, beuteAnteil * (1 - SCHUTZGELD.anteilWeg));

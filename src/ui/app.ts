@@ -2,7 +2,7 @@
 import { datenFuer, ort, VOELKER, weg } from '../core/daten';
 import { punktAufWeg } from '../core/geo';
 import {
-  type Absicht, absichtenFuer, aktuelleBeute, ergaenzen, fahrtDauer, kannHandeln, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung,
+  type Absicht, absichtenFuer, aktuelleBeute, ergaenzen, fahrtDauer, kannHandeln, kriegerAusruesten, losfahren, type Meldung,
   beherrschteLaender, besitzEinstellen, daheimVerkaufen, LAENDER, mindestGarnison, neuesSpiel, ohneKampfHeim, type Plan, type Schwerpunkt, schlachtBeenden, verteidigung, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
 } from '../core/regeln';
 import { heimatSetzen, t } from '../i18n/text';
@@ -19,6 +19,9 @@ import { kannWinterlager, naheWinterlager, SCHUTZGELD, schutzgeldSumme, tributAk
 import { an } from '../core/schalter';
 import { entscheidungKnopf, entscheidungZeigen, ereignisMeldungText, ereignisseVerbinden, friedenHinweis } from './ereignisse';
 import { abfahrt, effekteVerbinden, feiern, leisteFeld } from './effekte';
+import { artZusatz, besitzSicherHtml, chanceText, garnisonHinweis, nahrungHinweis, schiffBauHtml, schiffBauVerbinden, silberHtml } from './ausbau';
+import { artWerte, befestigen, gefolgeAnwerben, platzFuerMann } from '../core/ausbau';
+import { eisenVerkaufen, nahrungProStunde, sichereGarnison } from '../core/regeln';
 import { einstellungenHtml, einstellungenVerbinden, einstiegAktiv, einstiegVerbinden } from './einstieg';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -141,7 +144,7 @@ function schiffeZeichnen(st: Spielstand): void {
     if (s.zustand === 'wartet' && s.auftrag) text = t('schiff.wartet', { ziel: ort(D, s.auftrag.ziel).name });
     if (s.zustand === 'verband') text = t('schiff.verband', { fuehrer: st.schiffe.find((x) => x.verband?.includes(s.id))?.name ?? '' });
     if (s.verband?.length) text += ' ' + t('schiff.flotte', { n: s.verband.length + 1 });
-    return `<div class="schiff ${s.zustand}"><b>${s.name}</b> ${text}${mann}${knoepfe}</div>`;
+    return `<div class="schiff ${s.zustand}"><b>${s.name}</b>${artZusatz(s)} ${text}${mann}${knoepfe}</div>`;
   });
   // Nur neu aufbauen, wenn sich etwas geändert hat: sonst geht ein langsamer Fingertipp auf „Schlacht führen“ verloren
   const schiffeHtml = zeilen.join('') || `<div class="schiff">${t('schiff.keine')}</div>`;
@@ -186,15 +189,22 @@ function schiffWahl(st: Spielstand, flotte = false): string {
   const da = st.schiffe.filter((s) => s.zustand === 'daheim');
   if (!da.length) return `<p class="hinweis">${t('ort.keinSchiffDa')}</p>`;
   if (flotte && da.length > 1) {
-    return `<p>${t('ort.flotte')}</p><div class="flotte">${da.map((s, i) => `<label class="haken"><input type="checkbox" class="wahl-flotte" value="${s.id}" checked> ${s.name}</label>`).join('')}</div>
+    return `<p>${t('ort.flotte')}</p><div class="flotte">${da.map((s, i) => `<label class="haken"><input type="checkbox" class="wahl-flotte" value="${s.id}" checked> ${s.name}${artZusatz(s)}</label>`).join('')}</div>
       <input type="hidden" id="wahl-schiff" value="${da[0].id}">`;
   }
   if (da.length === 1) return `<input type="hidden" id="wahl-schiff" value="${da[0].id}"><p>${t('ort.schiff')}: <b>${da[0].name}</b></p>`;
   return `<label>${t('ort.schiff')} <select id="wahl-schiff">${da.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}</select></label>`;
 }
 
-function mannschaftWahl(st: Spielstand, vorschlag: number, min: number, schiffe = 1): string {
-  const max = Math.min(r.schiff.mannschaftHoechstens * schiffe, Math.floor(st.krieger));
+/** Platz für Männer auf den Schiffen im Hafen: alle zusammen (Flotte) oder das größte */
+function platzDaheim(st: Spielstand, flotte: boolean): number {
+  const da = st.schiffe.filter((s) => s.zustand === 'daheim').map((s) => s.id);
+  if (!da.length) return r.schiff.mannschaftHoechstens;
+  return flotte ? platzFuerMann(D, st, da) : Math.max(...da.map((id) => platzFuerMann(D, st, [id])));
+}
+
+function mannschaftWahl(st: Spielstand, vorschlag: number, min: number, platz = platzDaheim(st, false)): string {
+  const max = Math.min(platz, Math.floor(st.krieger));
   const wert = Math.max(Math.min(vorschlag, max), Math.min(min, max));
   return `<label>${t('ort.mannschaft')}: <b id="mann-zahl">${wert}</b>
     <input type="range" id="wahl-mann" min="${Math.min(min, max)}" max="${Math.max(max, 0)}" value="${wert}"></label>`;
@@ -224,6 +234,7 @@ function besitzTafel(id: string): string {
     <p class="hinweis">${t('plan.' + b.plan + '.text')}</p>
     <label>${t('besitz.verlustgrenze')}: <b id="grenze-zahl">${Math.round(b.verlustgrenze * 100)}</b> %
       <input type="range" id="wahl-grenze" min="10" max="100" step="5" value="${Math.round(b.verlustgrenze * 100)}"></label>
+    ${besitzSicherHtml(D, st, id, dauerText)}
     <h3>${t('besitz.verstaerken')}</h3><p>`;
 }
 
@@ -235,6 +246,10 @@ function besitzKnoepfe(id: string): void {
     speichern(ablage); zeigeOrt(id);
   }));
   verbindeRegler('wahl-grenze', 'grenze-zahl', (v) => { besitzEinstellen(ablage.stand, id, { verlustgrenze: v / 100 }); speichern(ablage); });
+  document.getElementById('befestigen')?.addEventListener('click', () => {
+    if (fehlerZeigen(befestigen(D, ablage.stand, id, ort(D, id).staerke ?? 1))) return;
+    speichern(ablage); aktualisieren(); zeigeOrt(id);
+  });
 }
 const handelWahl: Record<string, { kaufen: string | null }> = {};
 
@@ -298,14 +313,18 @@ function zeigeOrt(id: string): void {
         </select></label>`;
     }
     if (da) {
-      const vorschlag = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'verstaerken' || absicht === 'schutzgeld' ? r.schiff.mannschaftHoechstens : absicht === 'handel' ? 10 : r.kundschaft.mannschaftMindestens;
+      const platz = platzDaheim(st, flotte);
+      const vorschlag = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'verstaerken' || absicht === 'schutzgeld' ? platz : absicht === 'handel' ? 10 * (flotte ? imHafen : 1) : r.kundschaft.mannschaftMindestens;
       const min = absicht === 'kundschaft' ? r.kundschaft.mannschaftMindestens : r.schiff.mannschaftMindestens;
-      html += mannschaftWahl(st, flotte ? vorschlag * imHafen : vorschlag, min, flotte ? imHafen : 1);
+      html += mannschaftWahl(st, vorschlag, min, platz);
       if (absicht === 'erobern') {
         const g = mindestGarnison(D, id);
-        html += `<label>${t('ort.garnison')}: <b id="garnison-zahl">${g}</b>
-          <input type="range" id="wahl-garnison" min="${g}" max="${Math.max(g, r.schiff.mannschaftHoechstens * Math.max(1, imHafen) - r.schiff.mannschaftMindestens)}" value="${g}"></label>
-          <p class="hinweis">${t('ort.erobernKosten', { silber: r.staedte.kostenSilberProStaerke * (o.staerke ?? 1), min: g })}</p>`;
+        const gMax = Math.max(g, Math.min(platz, Math.floor(st.krieger)) - r.schiff.mannschaftMindestens);
+        // Vorschlag: so viele, dass der Ort den ersten Gegenangriff wahrscheinlich hält
+        const gWert = an('garnisonSicher') ? Math.max(g, Math.min(gMax, sichereGarnison(D, st, id))) : g;
+        html += `<label>${t('ort.garnison')}: <b id="garnison-zahl">${gWert}</b>
+          <input type="range" id="wahl-garnison" min="${g}" max="${gMax}" value="${gWert}"></label>
+          <p class="hinweis">${garnisonHinweis(D, st, id, g, gWert)}</p>`;
       }
       if (absicht === 'ueberfall' || absicht === 'erobern') html += `<label class="haken"><input type="checkbox" id="wahl-selbst" ${ablage.einstellungen.selbstKaempfen ? 'checked' : ''}> ${t('ort.selbstKaempfen')}</label>`;
       html += `<button id="los" class="haupt">${t('knopf.' + absicht)}</button>`;
@@ -323,11 +342,12 @@ function zeigeOrt(id: string): void {
     const n = document.querySelectorAll('#blatt .wahl-flotte:checked').length;
     const regler = document.querySelector<HTMLInputElement>('#wahl-mann');
     if (!regler) return;
-    regler.max = String(Math.min(r.schiff.mannschaftHoechstens * Math.max(1, n), Math.floor(ablage.stand.krieger)));
+    const ids = Array.from(document.querySelectorAll<HTMLInputElement>('#blatt .wahl-flotte:checked')).map((el) => Number(el.value));
+    regler.max = String(Math.min(n ? platzFuerMann(D, ablage.stand, ids) : r.schiff.mannschaftHoechstens, Math.floor(ablage.stand.krieger)));
     if (Number(regler.value) > Number(regler.max)) regler.value = regler.max;
     regler.dispatchEvent(new Event('input'));
   }));
-  verbindeRegler('wahl-garnison', 'garnison-zahl');
+  verbindeRegler('wahl-garnison', 'garnison-zahl', (v) => { const c = document.getElementById('garnison-chance'); if (c) c.textContent = chanceText(D, ablage.stand, id, v); });
   verbindeRegler('wahl-silber', 'silber-zahl');
   if (besitz) besitzKnoepfe(id);
   lagerKnopf(id, () => zeigeOrt(id));
@@ -362,7 +382,8 @@ function zeigeSiedlung(id: string): void {
   const sr = r.siedeln;
   const frei = Math.max(0, Math.floor((o.platz ?? 0) - (sd?.leute ?? 0)));
   const da = st.schiffe.some((s) => s.zustand === 'daheim');
-  const maxSiedler = Math.max(0, Math.min(sr.siedlerProSchiff, frei, Math.floor(st.leute), Math.floor(st.nahrung / sr.nahrungProSiedler)));
+  const siedlerPlatz = Math.max(sr.siedlerProSchiff, ...st.schiffe.filter((s) => s.zustand === 'daheim').map((s) => artWerte(D, s.art).siedler));
+  const maxSiedler = Math.max(0, Math.min(siedlerPlatz, frei, Math.floor(st.leute), Math.floor(st.nahrung / sr.nahrungProSiedler)));
   const min = sd ? 1 : (o.mindestSiedler ?? 1);
   const vorschlag = Math.min(maxSiedler, Math.max(min, 20));
   let html = `<h2>${o.name}</h2>
@@ -445,26 +466,27 @@ function sagaTafel(st: Spielstand): string {
 
 function zeigeLejre(): void {
   const st = ablage.stand;
-  const w = r.wirtschaft, k = r.schiff.kosten;
-  const nahrung = st.leute * w.nahrungProBauerProStunde - (st.leute + st.krieger + st.schiffe.reduce((a, s) => a + s.mannschaft, 0)) * w.nahrungVerbrauchProKopfProStunde;
+  const w = r.wirtschaft;
+  const nahrung = nahrungProStunde(D, st);
   const eisen = (w.grundEisenProStunde * D.volk.eigenesEisen) / 100;
   const leute = (w.grundwachstumLeuteProStunde * D.volk.bevoelkerungswachstum) / 100;
   const siedlungsLeute = Object.values(st.siedlungen).reduce((a, s) => a + s.leute, 0);
   const steuer = (st.leute + st.krieger + st.schiffe.reduce((a, s) => a + s.mannschaft, 0) + siedlungsLeute) * w.steuerSilberProKopfProStunde;
   const siedlungen = Object.entries(st.siedlungen).map(([id, s]) => `${ort(D, id).name}: ${Math.floor(s.leute)}`).join(', ');
   const maxAus = Math.max(0, Math.min(Math.floor(st.leute), Math.floor(st.eisen / (w.eisenProKrieger * D.volk.ausruestungKosten))));
-  const bauGrund = kannSchiffBauen(D, st);
   const html = `<h2>${ort(D, D.heimat).name}</h2>
     <p>${t('ort.heimat.' + D.volk.id)} ${t('lejre.wirtschaft')}<br>
     <small>${t('lejre.zuwachs', { nahrung: nahrung.toFixed(1), eisen: eisen.toFixed(1), leute: leute.toFixed(1), silber: steuer.toFixed(1) })}</small>
     ${siedlungen ? `<br><small>${t('lejre.siedlungen', { liste: siedlungen })}</small>` : ''}
-    <br><small>${t('lejre.ruhm', { ruhm: Math.floor(st.ruhm), krieger: ((st.ruhm * r.ruhm.kriegerProRuhmProTag)).toFixed(1) })}</small></p>
+    <br><small>${t('lejre.ruhm', { ruhm: Math.floor(st.ruhm), krieger: (an('ruhmGrenze') ? Math.min(r.ruhm.zulaufHoechstensProTag, st.ruhm * r.ruhm.kriegerProRuhmProTag) * (st.nahrung > 0 ? 1 : 0) : st.ruhm * r.ruhm.kriegerProRuhmProTag).toFixed(1) })}</small></p>
+    ${nahrungHinweis(D, st, dauerText)}
     <h3>${t('lejre.ausruesten')}</h3>
     <p>${t('lejre.ausruestenText', { eisen: w.eisenProKrieger * D.volk.ausruestungKosten })}</p>
     <label>Anzahl: <b id="aus-zahl">${Math.min(maxAus, 5)}</b>
       <input type="range" id="wahl-aus" min="0" max="${maxAus}" value="${Math.min(maxAus, 5)}"></label>
     <button id="ausruesten" ${maxAus ? '' : 'disabled'}>${t('knopf.ausruesten')}</button>
     ${st.lager.schwerter ? `<button id="ausruesten-schwert" class="klein">${t('knopf.ausruestenSchwert', { n: Math.min(st.lager.schwerter, Math.floor(st.leute)) })}</button>` : ''}
+    ${silberHtml(D, st)}
     ${titelTafel(st)}
     ${anfuehrerTafel(st, dauerText)}
     ${laenderTafel(st)}
@@ -476,10 +498,7 @@ function zeigeLejre(): void {
     <h3>${t('lejre.uebung')}</h3>
     <p>${t('lejre.uebungText')}</p>
     <button id="uebung" class="klein">${t('knopf.uebung')}</button>
-    <h3>${t('lejre.schiffBauen')}</h3>
-    <p>${t('lejre.schiffText', { silber: k.silber, eisen: k.eisen, leute: k.leute, stunden: r.schiff.bauzeitStunden })}</p>
-    <button id="bauen" class="haupt" ${bauGrund ? 'disabled' : ''}>${t('knopf.schiffBauen')}</button>
-    ${bauGrund ? `<p class="hinweis">${t(bauGrund)}</p>` : ''}
+    ${schiffBauHtml(D, st)}
     <p class="fehler"></p>`;
   blattOeffnen(html, zeigeLejre);
   anfuehrerKnoepfe(st, fehlerZeigen, () => { aktualisieren(); zeigeLejre(); });
@@ -506,8 +525,18 @@ function zeigeLejre(): void {
     if (fehlerZeigen(daheimVerkaufen(ablage.stand, w, ablage.stand.lager[w] ?? 0))) return;
     aktualisieren(); zeigeLejre();
   }));
-  $('#bauen').addEventListener('click', () => {
-    if (fehlerZeigen(schiffBauen(D, ablage.stand))) return;
+  schiffBauVerbinden(zeigeLejre, (art, ersetzen) => {
+    if (fehlerZeigen(schiffBauen(D, ablage.stand, art, ersetzen))) return;
+    aktualisieren(); zeigeLejre();
+  });
+  verbindeRegler('wahl-gefolge', 'gefolge-zahl');
+  document.getElementById('gefolge')?.addEventListener('click', () => {
+    if (fehlerZeigen(gefolgeAnwerben(D, ablage.stand, Number(($('#wahl-gefolge') as HTMLInputElement).value)))) return;
+    aktualisieren(); zeigeLejre();
+  });
+  verbindeRegler('wahl-eisen', 'eisen-zahl');
+  document.getElementById('eisen-vk')?.addEventListener('click', () => {
+    if (fehlerZeigen(eisenVerkaufen(ablage.stand, Number(($('#wahl-eisen') as HTMLInputElement).value)))) return;
     aktualisieren(); zeigeLejre();
   });
 }

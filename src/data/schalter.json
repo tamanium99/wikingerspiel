@@ -15,5 +15,11 @@
   "schlachtKamera": true,
   "einstieg": true,
   "kartenKlang": true,
-  "effekte": true
+  "effekte": true,
+  "schiffsarten": true,
+  "befestigung": true,
+  "gefolge": true,
+  "garnisonSicher": true,
+  "ruhmGrenze": true,
+  "eisenDaheim": true
 }

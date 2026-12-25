@@ -40,6 +40,15 @@ Noch nicht online. Alles liegt auf dem Zweig `claude/project-thread-tdu6hv`. Die
 
 **Prüfungen**: 36 automatische Prüfungen, darunter: Nachrechnen in einem Sprung ergibt dasselbe wie Zuschauen, auch mit Städten und den anderen Völkern.
 
+**Wofür Silber** (26.12., Vorschlag, jedes einzeln abschaltbar in src/data/schalter.json)
+- Schiffsarten (`schiffsarten`): Karve wie bisher, Knorr (Handel und Siedler: 1800 Ladung, 60 Siedler, 20 Mann, 800 Silber), Drachenschiff (70 Mann, 1800 Silber, 160 Eisen). Sind alle Plätze belegt, kann man ein Schiff im Hafen gegen ein neues tauschen (bringt 30 % zurück).
+- Wall um einen eigenen Ort (`befestigung`): einmal je Ort, 800 Silber und 20 Eisen je Stärke, steht nach 24 Stunden, Garnison kämpft dann mit 2,25 statt 1,5. Kein Hochstufen.
+- Gefolgsleute (`gefolge`): Krieger mit eigenen Waffen für 60 Silber, höchstens 15 warten, 6 neue am Tag, nur bis zur Grenze von 400 Leuten.
+- Garnison (`garnisonSicher`): Mindestens 8 je Stärke oder 40 % der Verteidigung. Beim Einnehmen steht „sicher ab etwa N Mann“ und die Chance in Prozent, der Regler beginnt bei der Empfehlung. Im eigenen Ort steht die Chance für den nächsten Angriff.
+- Ruhm (`ruhmGrenze`): höchstens 10 freie Krieger am Tag, und nur, solange es Nahrung gibt.
+- Eisen daheim verkaufen (`eisenDaheim`, 1,7 Silber pro Teil). Warnung in der Heimat, wenn die Nahrung abnimmt.
+- Einstiegs-Hinweise erscheinen erst nach der Volkswahl.
+
 ## Fehlt oder offen
 - Kämpfer gestalten: Die Figuren in der Schlacht sind noch klein und einfach.
 - Wann hat man gewonnen? Name des Spiels? (Bauplan „Noch offen“)

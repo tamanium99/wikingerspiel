@@ -10,6 +10,7 @@ import { leereSaga, sagaPruefen, type SagaStand, sagaZaehlen } from './saga';
 import { anBord, anfuehrerErgaenzen, anfuehrerHeim, anfuehrerNach, type AnfuehrerStand, anfuehrerVerloren, anfuehrerWeiter, erkundetBeiAnkunft, schiffFaktor, wirkung } from './anfuehrer';
 import { titelPruefen, titelVorteil } from './titel';
 import { type EreignisMeldung, ereignisseErgaenzen, type EreignisStand, ereignissePruefen, ereignisZeit, imFrieden } from './ereignisse';
+import { artWerte, type GefolgeStand, mauerFaktor, platzFuerLadung, platzFuerMann, type Schiffsart } from './ausbau';
 import { istMarkt, kaufen, LAGERPLATZ, wirdAngeboten, lagerBelegt, lejrePreis, type MarktLage, verkaufen } from './handel';
 
 const STUNDE = 3_600_000;
@@ -38,6 +39,8 @@ export interface Schiff {
   /** Waren an Bord (Pelze, Wein …), Eisen zählt zur Ladung oben */
   waren: Record<string, number>;
   bauFertig: number; // nur bei imBau
+  /** Schiffsart (fehlt: Karve, das gewöhnliche Schiff) */
+  art?: Schiffsart;
 }
 
 export interface ZielZustand {
@@ -100,6 +103,8 @@ export interface Besitz {
   naechsterAngriff: number;
   /** Späher haben den nächsten Angriff schon gemeldet */
   gewarnt?: boolean;
+  /** Ab diesem Zeitpunkt steht der Wall (einmal je Ort) */
+  wall?: number;
 }
 
 /** Eine eigene Siedlung auf freiem Land (Färöer, Island, Dublin). */
@@ -143,6 +148,8 @@ export interface Spielstand {
   tribut?: Record<string, Tribut>;
   /** Eigener Ort oder Siedlung, in der die Mannschaften überwintern */
   winterlager?: string | null;
+  /** Gefolgsleute, die auf Anwerbung warten */
+  gefolge?: GefolgeStand;
   naechsteSchiffNr: number;
   meldungen: Meldung[];
 }
@@ -286,7 +293,17 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
   const k = ru.abbauProTag / 24;
   const ruhmSumme = k > 0 ? (st.ruhm * (1 - Math.exp(-k * h))) / k : st.ruhm * h;
   st.ruhm *= Math.exp(-k * h);
-  const zulauf = Math.min((ruhmSumme * ru.kriegerProRuhmProTag) / 24, Math.max(0, w.hoechstensLeute - alle - plus));
+  let zulaufRoh = (ruhmSumme * ru.kriegerProRuhmProTag) / 24;
+  if (an('ruhmGrenze')) {
+    // Höchstens so viele am Tag, und nur, solange es zu essen gibt.
+    // Genau gerechnet: bis der Ruhm unter die Grenze fällt, kommt die Höchstzahl, danach weniger.
+    const grenze = ru.zulaufHoechstensProTag / ru.kriegerProRuhmProTag; // Ruhm, ab dem die Höchstzahl erreicht ist
+    const r0 = st.ruhm / Math.exp(-k * h); // Ruhm am Anfang des Schritts
+    const t1 = r0 <= grenze ? 0 : k > 0 ? Math.min(h, Math.log(r0 / grenze) / k) : h;
+    const rest = k > 0 ? (r0 * (Math.exp(-k * t1) - Math.exp(-k * h))) / k : r0 * (h - t1);
+    zulaufRoh = st.nahrung > 0 ? (ru.zulaufHoechstensProTag * t1 + rest * ru.kriegerProRuhmProTag) / 24 : 0;
+  }
+  const zulauf = Math.min(zulaufRoh, Math.max(0, w.hoechstensLeute - alle - plus));
   const mittel = alle + plus / 2 + zulauf / 2;
   const bauern = st.leute + plus / 2;
   st.nahrung += (bauern * w.nahrungProBauerProStunde - mittel * w.nahrungVerbrauchProKopfProStunde) * h;
@@ -406,7 +423,7 @@ function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
     if (!s) break;
     if (s.zustand === 'imBau') {
       s.zustand = 'daheim';
-      st.krieger += d.regeln.schiff.kosten.leute; // die Leute werden die Mannschaft des neuen Schiffs
+      st.krieger += artWerte(d, s.art).kosten.leute; // die Leute werden die Mannschaft des neuen Schiffs
       neu.push({ zeit: s.bauFertig, art: 'schiffFertig', schiff: s.name });
     } else if (s.zustand === 'heimfahrt') {
       heimkehren(st, s, neu);
@@ -518,7 +535,7 @@ function ueberfallAuswerten(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[],
     s.mannschaft -= verluste;
     const voll = ort(d, a.ziel).beute!;
     // Das Schiff fasst eine feste Menge. Zuerst Silber, dann Eisen, dann Nahrung.
-    let platz = ladungVon(d, s);
+    let platz = ladungVon(d, s, st);
     const nimm = (menge: number) => { const n = Math.min(platz, Math.floor(menge * beuteAnteil)); platz -= n; return n; };
     const silber = nimm(voll.silber), eisen = nimm(voll.eisen);
     const waren: Record<string, number> = {};
@@ -569,8 +586,8 @@ export function flottenGroesse(s: Schiff): number {
   return 1 + (s.verband?.length ?? 0);
 }
 
-export function ladungVon(d: Daten, s: Schiff): number {
-  return d.regeln.schiff.ladung * flottenGroesse(s);
+export function ladungVon(d: Daten, s: Schiff, st?: Spielstand): number {
+  return st && an('schiffsarten') ? platzFuerLadung(d, st, s) : d.regeln.schiff.ladung * flottenGroesse(s);
 }
 
 function handeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
@@ -597,7 +614,7 @@ function handeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
   if (a.kaufen) {
     // Händler-Anführer: billiger einkaufen (mehr Ware fürs gleiche Silber)
     const pf = schiffFaktor(st, s, 'preis');
-    const k = kaufen(d, st.markt, a.ziel, a.kaufen, silber * pf, ladungVon(d, s), a.ankunft);
+    const k = kaufen(d, st.markt, a.ziel, a.kaufen, silber * pf, ladungVon(d, s, st), a.ankunft);
     k.kosten = Math.min(silber, Math.ceil(k.kosten / pf));
     silber -= k.kosten;
     gekauft = { ware: a.kaufen, ...k };
@@ -624,7 +641,56 @@ function siedeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
 // ---------- Eingenommene Orte ----------
 
 export function mindestGarnison(d: Daten, zielId: string): number {
-  return d.regeln.staedte.garnisonProStaerke * (ort(d, zielId).staerke ?? 1);
+  const o = ort(d, zielId), sw = d.regeln.staedte;
+  const grund = sw.garnisonProStaerke * (o.staerke ?? 1);
+  return an('garnisonSicher') ? Math.max(grund, Math.ceil((o.verteidigung ?? 0) * sw.mindestGarnisonAnteil)) : grund;
+}
+
+/** Wie viele Angreifer höchstens und mindestens kommen (bei so vielen eigenen Orten) */
+function angreiferSpanne(d: Daten, zielId: string, besitzZahl: number): [number, number] {
+  const sw = d.regeln.staedte;
+  const v = (ort(d, zielId).verteidigung ?? 20) * (1 + sw.angreiferProBesitz * (Math.max(1, besitzZahl) - 1));
+  return [v * sw.angreiferMin, v * sw.angreiferMax];
+}
+
+/**
+ * Chance, dass die Garnison den nächsten Gegenangriff übersteht (0..1), genau nach den Regeln in gegenangriff().
+ * besitzZahl: eigene Orte zusammen (mit diesem). Ohne Angabe: wie jetzt, bei einem neuen Ort einer mehr.
+ */
+export function haltChance(d: Daten, st: Spielstand, zielId: string, garnison: number, w: { plan?: Plan; wall?: boolean; besitzZahl?: number } = {}): number {
+  const sw = d.regeln.staedte;
+  const b = st.besitz[zielId];
+  const zahl = w.besitzZahl ?? Object.keys(st.besitz).length + (b ? 0 : 1);
+  const plan = w.plan ?? b?.plan ?? 'halten';
+  const mauer = w.wall ? d.regeln.befestigung.mauerFaktor : b ? mauerFaktor(d, b, b.naechsterAngriff) : sw.mauerFaktor;
+  const f = plan === 'ausfallen' ? sw.ausfallFaktor : mauer;
+  const [amin, amax] = angreiferSpanne(d, zielId, zahl);
+  if (garnison <= 0) return 0;
+  // Beide Würfel gleich verteilt: Angreiferzahl und Glück. Durchzählen auf einem feinen Raster.
+  const N = 60;
+  let gut = 0;
+  for (let i = 0; i < N; i++) {
+    const a = Math.max(1, Math.round(amin + ((amax - amin) * (i + 0.5)) / N));
+    if (plan === 'aufgeben' && a > garnison * mauer) continue;
+    for (let j = 0; j < N; j++) {
+      const glueck = 1 - sw.zufallSpanne + (2 * sw.zufallSpanne * (j + 0.5)) / N;
+      if (garnison * f * glueck >= a) gut++;
+    }
+  }
+  return gut / (N * N);
+}
+
+/** Ab so vielen Mann hält der Ort den nächsten Angriff mit guter Chance (sicherChance in regeln.json). */
+export function sichereGarnison(d: Daten, st: Spielstand, zielId: string, w: { plan?: Plan; wall?: boolean; besitzZahl?: number } = {}): number {
+  const ziel = d.regeln.staedte.sicherChance;
+  const [, amax] = angreiferSpanne(d, zielId, w.besitzZahl ?? Object.keys(st.besitz).length + (st.besitz[zielId] ? 0 : 1));
+  let unten = mindestGarnison(d, zielId), oben = Math.ceil(amax) + 1;
+  if (haltChance(d, st, zielId, unten, w) >= ziel) return unten;
+  while (oben - unten > 1) {
+    const m = Math.floor((unten + oben) / 2);
+    if (haltChance(d, st, zielId, m, w) >= ziel) oben = m; else unten = m;
+  }
+  return oben;
 }
 
 export function kannEinnehmen(d: Daten, zielId: string): boolean {
@@ -680,9 +746,10 @@ function gegenangriff(d: Daten, st: Spielstand, zielId: string, neu: Meldung[]):
     st.ruhm = Math.max(0, st.ruhm + d.regeln.ruhm.knappVerloren * 2);
     neu.push({ zeit, art: 'angriff', ziel: zielId, angreifer, ausgang, verluste, heim, beute: 0 });
   };
-  if (b.plan === 'aufgeben' && angreifer > b.garnison * sw.mauerFaktor) { verlieren(0, 'aufgegeben'); return; }
+  const mauer = mauerFaktor(d, b, zeit); // mit Wall stärker
+  if (b.plan === 'aufgeben' && angreifer > b.garnison * mauer) { verlieren(0, 'aufgegeben'); return; }
   const ausfall = b.plan === 'ausfallen';
-  const kraft = b.garnison * (ausfall ? sw.ausfallFaktor : sw.mauerFaktor) * glueck;
+  const kraft = b.garnison * (ausfall ? sw.ausfallFaktor : mauer) * glueck;
   const verhaeltnis = kraft / Math.max(1, angreifer);
   if (verhaeltnis >= 1) {
     const verluste = Math.min(b.garnison, Math.round((b.garnison * 0.25) / verhaeltnis ** 1.5));
@@ -756,7 +823,7 @@ export function losfahren(
   const begleiter = [...new Set(ware.begleiter ?? [])].filter((id) => id !== schiffId);
   for (const id of begleiter) if (st.schiffe.find((x) => x.id === id)?.zustand !== 'daheim') return 'fehler.schiffNichtDa';
   if (begleiter.length && (absicht === 'siedeln' || absicht === 'kundschaft')) return 'fehler.keineFlotte';
-  if (mannschaft > r.mannschaftHoechstens * (1 + begleiter.length)) return 'fehler.zuVielMannschaft';
+  if (mannschaft > (an('schiffsarten') ? platzFuerMann(d, st, [schiffId, ...begleiter]) : r.mannschaftHoechstens * (1 + begleiter.length))) return 'fehler.zuVielMannschaft';
   if (mannschaft > Math.floor(st.krieger)) return 'fehler.zuWenigKrieger';
   const anf = anfuehrerNach(st, ware.anfuehrer);
   if (ware.anfuehrer !== undefined && an('anfuehrer') && (!anf || anf.schiff !== undefined)) return 'fehler.anfuehrerNichtDa';
@@ -768,7 +835,7 @@ export function losfahren(
     if (platz < 1) return 'fehler.siedlungVoll';
     if (siedler < 1) return 'fehler.keineSiedler';
     if (!st.siedlungen[zielId] && siedler < (o.mindestSiedler ?? 1)) return 'fehler.zuWenigSiedler';
-    if (siedler > sr.siedlerProSchiff) return 'fehler.zuVieleSiedler';
+    if (siedler > artWerte(d, s.art).siedler) return 'fehler.zuVieleSiedler';
     if (siedler > Math.floor(st.leute)) return 'fehler.zuWenigLeute';
     const nahrung = siedlerNahrung(d, siedler);
     if (nahrung > st.nahrung) return 'fehler.zuWenigNahrung';
@@ -797,7 +864,7 @@ export function losfahren(
     const menge = Object.values(verkaufen).reduce((x, y) => x + y, 0);
     if (silber <= 0 && menge === 0) return 'fehler.nichtsZumHandeln';
     if (silber > Math.floor(st.silber)) return 'fehler.zuWenigSilber';
-    if (menge > r.ladung * (1 + begleiter.length)) return 'fehler.zuVielLadung';
+    if (menge > (an('schiffsarten') ? platzFuerLadung(d, st, { ...s, verband: begleiter }) : r.ladung * (1 + begleiter.length))) return 'fehler.zuVielLadung';
     for (const [w, n] of Object.entries(verkaufen)) {
       const da = w === 'eisen' ? Math.floor(st.eisen) : st.lager[w] ?? 0;
       if (n > da) return 'fehler.zuWenigWare';
@@ -843,9 +910,23 @@ export function kriegerAusruesten(d: Daten, st: Spielstand, anzahl: number, mitS
   return null;
 }
 
-export function kannSchiffBauen(d: Daten, st: Spielstand): string | null {
-  const r = d.regeln.schiff;
-  if (st.schiffe.length >= hoechstensSchiffe(d, st)) return 'fehler.genugSchiffe';
+/** Ein Schiff im Hafen, das für ein Schiff dieser Art Platz machen kann (es wird verkauft). */
+export function ersetzbar(d: Daten, st: Spielstand, art: Schiffsart, schiffId?: number): Schiff | undefined {
+  if (!an('schiffsarten')) return undefined;
+  return st.schiffe.find((x) => x.zustand === 'daheim' && (x.art ?? 'karve') !== art && (schiffId === undefined || x.id === schiffId));
+}
+
+/** Erlös für ein Schiff, das für ein neues Platz macht */
+export function ersetzenErloes(d: Daten, s: Schiff): number {
+  return Math.floor(artWerte(d, s.art).kosten.silber * d.regeln.schiffsarten.ersetzenErloes);
+}
+
+/** ersetzen: Nummer eines Schiffs im Hafen, das verkauft wird, wenn kein Platz mehr frei ist. */
+export function kannSchiffBauen(d: Daten, st: Spielstand, art: Schiffsart = 'karve', ersetzen?: number): string | null {
+  const r = artWerte(d, art);
+  const alt = ersetzen !== undefined ? ersetzbar(d, st, art, ersetzen) : undefined;
+  if (ersetzen !== undefined && !alt) return 'fehler.schiffNichtDa';
+  if (!alt && st.schiffe.length >= hoechstensSchiffe(d, st)) return 'fehler.genugSchiffe';
   if (st.silber < r.kosten.silber) return 'fehler.zuWenigSilber';
   if (st.eisen < r.kosten.eisen) return 'fehler.zuWenigEisen';
   if (st.leute < r.kosten.leute) return 'fehler.zuWenigLeute';
@@ -863,15 +944,21 @@ export function neuerSchiffsName(d: Daten, st: Spielstand): string {
   return zahl.map((z) => `${grund} ${z}`).find((n) => !belegt.has(n)) ?? `${grund} ${st.naechsteSchiffNr}`;
 }
 
-export function schiffBauen(d: Daten, st: Spielstand): string | null {
-  const grund = kannSchiffBauen(d, st);
+export function schiffBauen(d: Daten, st: Spielstand, art: Schiffsart = 'karve', ersetzen?: number): string | null {
+  const grund = kannSchiffBauen(d, st, art, ersetzen);
   if (grund) return grund;
-  const r = d.regeln.schiff;
+  const r = artWerte(d, art);
+  const alt = ersetzen !== undefined ? ersetzbar(d, st, art, ersetzen) : undefined;
+  if (alt) {
+    st.silber += ersetzenErloes(d, alt);
+    st.schiffe = st.schiffe.filter((x) => x !== alt);
+  }
   st.silber -= r.kosten.silber;
   st.eisen -= r.kosten.eisen;
   st.leute -= r.kosten.leute;
   const s = leeresSchiff(st.naechsteSchiffNr, neuerSchiffsName(d, st), 'imBau');
   st.naechsteSchiffNr++;
+  if (art !== 'karve' && an('schiffsarten')) s.art = art;
   s.bauFertig = st.jetzt + r.bauzeitStunden * STUNDE;
   st.schiffe.push(s);
   return null;
@@ -886,4 +973,28 @@ export function daheimVerkaufen(st: Spielstand, ware: string, menge: number): st
   if (st.lager[ware] <= 0) delete st.lager[ware];
   st.silber += Math.floor(menge * lejrePreis(ware));
   return null;
+}
+
+/** Verkauft Eisen auf dem kleinen Markt daheim (sofort, aber billig). Für Völker mit viel eigenem Eisen. */
+export function eisenVerkaufen(st: Spielstand, menge: number): string | null {
+  menge = Math.floor(menge);
+  if (!an('eisenDaheim')) return 'fehler.keinZiel';
+  if (menge <= 0) return 'fehler.keineAnzahl';
+  if (menge > Math.floor(st.eisen)) return 'fehler.zuWenigEisen';
+  st.eisen -= menge;
+  st.silber += Math.floor(menge * lejrePreis('eisen'));
+  return null;
+}
+
+/** Wie sich die Nahrung gerade je Stunde ändert (wie in wirtschaften, ohne Wachstum mitzuzählen). */
+export function nahrungProStunde(d: Daten, st: Spielstand): number {
+  const w = d.regeln.wirtschaft;
+  let n = st.leute * w.nahrungProBauerProStunde - bevoelkerung(st) * w.nahrungVerbrauchProKopfProStunde;
+  for (const sd of Object.values(st.siedlungen)) n += sd.leute * d.regeln.siedeln.nahrungProKopfProStunde;
+  const bonus = new Set((an('laender') ? beherrschteLaender(st) : []).flatMap((l) => l.orte));
+  for (const [id, b] of Object.entries(st.besitz)) {
+    const e = d.regeln.staedte.ertragProStaerkeProStunde[b.schwerpunkt] as { nahrung?: number };
+    n += (e.nahrung ?? 0) * (ort(d, id).staerke ?? 1) * (bonus.has(id) ? 1 + laenderDaten.ertragBonus : 1);
+  }
+  return n;
 }
