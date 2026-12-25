@@ -78,6 +78,8 @@ export interface Siedlung { leute: number }
 
 export interface Spielstand {
   version: 2;
+  /** Welches Volk man spielt (fehlt bei alten Ständen: Dänen) */
+  volk?: string;
   seed: number;
   wuerfe: number;
   jetzt: number;
@@ -105,7 +107,7 @@ export interface Spielstand {
 export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.random() * 2 ** 31)): Spielstand {
   const s = d.volk.start;
   const st: Spielstand = {
-    version: 2, seed, wuerfe: 0, jetzt,
+    version: 2, volk: d.volk.id, seed, wuerfe: 0, jetzt,
     leute: s.leute, krieger: s.krieger, nahrung: s.nahrung, eisen: s.eisen, silber: s.silber,
     schiffe: [leeresSchiff(1, d.volk.schiffsnamen[0], 'daheim')],
     ziele: {}, siedlungen: {}, besitz: {}, ruhm: 0, lager: {}, markt: {}, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
@@ -141,7 +143,7 @@ function leeresSchiff(id: number, name: string, zustand: Schiff['zustand']): Sch
 export function fahrtDauer(d: Daten, st: Spielstand, zielId: string): number {
   const stunden = weglaengeKm(weg(d, zielId)) / d.regeln.zeit.kmProStunde;
   let ms = Math.round(stunden * STUNDE);
-  if (st.fahrten === 0 && zielId === 'reric') ms = Math.min(ms, d.regeln.zeit.ersteFahrtHoechstensMinuten * 60_000);
+  if (st.fahrten === 0 && zielId === d.volk.ersteFahrt) ms = Math.min(ms, d.regeln.zeit.ersteFahrtHoechstensMinuten * 60_000);
   return ms;
 }
 

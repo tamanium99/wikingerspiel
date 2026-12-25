@@ -21,7 +21,13 @@ export function laden(): Ablage | null {
   }
 }
 
+let gesperrt = false;
+
+/** Nach einem Volkswechsel lädt die Seite neu: bis dahin nichts mehr überschreiben. */
+export function sperren(): void { gesperrt = true; }
+
 export function speichern(a: Ablage): void {
+  if (gesperrt) return;
   try { localStorage.setItem(SCHLUESSEL, JSON.stringify(a)); } catch { /* Speicher voll oder gesperrt */ }
 }
 

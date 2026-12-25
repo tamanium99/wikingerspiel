@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DATEN as D } from '../src/core/daten';
+import { DATEN as D, datenFuer, ort, VOELKER, weg } from '../src/core/daten';
 import {
-  aktuelleBeute, fahrtDauer, kannHandeln, kriegerAusruesten, losfahren, neuesSpiel, schaetzung, schiffBauen,
+  absichtenFuer, aktuelleBeute, fahrtDauer, kannHandeln, kriegerAusruesten, losfahren, neuesSpiel, schaetzung, schiffBauen,
   type Spielstand, verteidigung, vorspulen,
 } from '../src/core/regeln';
 
@@ -314,5 +314,24 @@ describe('Orte einnehmen', () => {
     expect(b.leute + b.krieger).toBeCloseTo(a.leute + a.krieger, 3);
     for (const k of ['nahrung', 'eisen', 'silber'] as const) expect(b[k]).toBeCloseTo(a[k], 2);
     expect(b.meldungen).toEqual(a.meldungen);
+  });
+});
+
+describe('Norweger und Schweden', () => {
+  it('jedes Volk hat Wege zu allen Orten, die anderen Sitze sind Handelsplätze', () => {
+    for (const v of VOELKER) {
+      const d = datenFuer(v.id);
+      expect(ort(d, v.heimat).art).toBe('heimat');
+      for (const o of d.orte) if (o.id !== v.heimat) expect(weg(d, o.id).length).toBeGreaterThan(1);
+      for (const w of VOELKER) if (w.id !== v.id) expect(ort(d, w.heimat).art).toBe('nachbar');
+      const st = neuesSpiel(d, START, 1);
+      expect(st.volk).toBe(v.id);
+      expect(fahrtDauer(d, st, v.ersteFahrt)).toBeLessThanOrEqual(5 * 60_000);
+    }
+  });
+
+  it('als Norweger kann man in Lejre handeln', () => {
+    const d = datenFuer('norweger');
+    expect(absichtenFuer(d, 'lejre', neuesSpiel(d, START, 1))).toEqual(['handel']);
   });
 });

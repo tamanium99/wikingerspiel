@@ -66,10 +66,13 @@ export class Karte {
   }
 
   /** Am PC Nordsee und Ostsee zeigen, auf dem Handy erst einmal Dänemark. */
+  /** Ausschnitt beim Start: [West, Ost, Süd, Nord], groß für PC, klein fürs Handy */
+  ansicht: { pc: number[]; handy: number[] } = { pc: [-3, 14, 51.4, 59], handy: [7.8, 12.6, 53.7, 56.0] };
+
   startansicht(): void {
     this.groesseAnpassen();
-    if (this.canvas.clientWidth >= 700) this.einpassen(-3, 14, 51.4, 59);
-    else this.einpassen(7.8, 12.6, 53.7, 56.0);
+    const [w, e, s, n] = this.canvas.clientWidth >= 700 ? this.ansicht.pc : this.ansicht.handy;
+    this.einpassen(w, e, s, n);
     this.zeichnen();
   }
 

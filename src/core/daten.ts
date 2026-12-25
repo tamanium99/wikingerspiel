@@ -36,23 +36,35 @@ export interface Ort {
   mindestSiedler?: number;
   /** Nur bei Siedlungen: Eisen pro Kopf und Stunde (Raseneisen). */
   eisenProKopf?: number;
+  /** Nur bei Lejre: Handelswerte, wenn ein anderes Volk spielt */
+  alsNachbar?: { handel: number; waren: Record<string, number> };
 }
+
+export type Volk = (typeof volkDaten.voelker)[number];
 
 export interface Daten {
   heimat: string;
   orte: Ort[];
   wege: Record<string, LatLon[]>;
-  volk: typeof volkDaten;
+  volk: Volk;
   regeln: typeof regelDaten;
 }
 
-export const DATEN: Daten = {
-  heimat: orteDaten.heimat,
-  orte: orteDaten.orte as unknown as Ort[],
-  wege: orteDaten.wege as unknown as Record<string, LatLon[]>,
-  volk: volkDaten,
-  regeln: regelDaten,
-};
+export const VOELKER: Volk[] = volkDaten.voelker;
+
+/** Die Spieldaten für ein Volk: dessen Sitz ist die Heimat, die anderen beiden Sitze sind Nachbarn. */
+export function datenFuer(volkId: string): Daten {
+  const volk = VOELKER.find((v) => v.id === volkId) ?? VOELKER.find((v) => v.id === volkDaten.standard)!;
+  const sitze = new Set(VOELKER.map((v) => v.heimat));
+  const orte = (orteDaten.orte as unknown as Ort[]).map((o): Ort => {
+    if (o.id === volk.heimat) return { id: o.id, name: o.name, lage: o.lage, art: 'heimat' };
+    if (!sitze.has(o.id) || o.art !== 'heimat') return o;
+    return { ...o, art: 'nachbar', bekannt: 'bekannt.nachbar', handel: o.alsNachbar!.handel, waren: o.alsNachbar!.waren };
+  });
+  return { heimat: volk.heimat, orte, wege: orteDaten.wege as unknown as Record<string, LatLon[]>, volk, regeln: regelDaten };
+}
+
+export const DATEN: Daten = datenFuer(volkDaten.standard);
 
 export function ort(d: Daten, id: string): Ort {
   const o = d.orte.find((x) => x.id === id);

@@ -1,20 +1,113 @@
 {
-  "id": "daenen",
-  "name": "Dänen",
-  "heimat": "lejre",
-  "start": {
-    "leute": 40,
-    "krieger": 30,
-    "nahrung": 200,
-    "eisen": 10,
-    "silber": 120
-  },
-  "bevoelkerungswachstum": 150,
-  "eigenesEisen": 15,
-  "schiffsnamen": [
-    "Wellenross",
-    "Seewolf",
-    "Sturmvogel",
-    "Brandung"
+  "standard": "daenen",
+  "voelker": [
+    {
+      "id": "daenen",
+      "name": "Dänen",
+      "heimat": "lejre",
+      "start": {
+        "leute": 40,
+        "krieger": 30,
+        "nahrung": 200,
+        "eisen": 10,
+        "silber": 120
+      },
+      "bevoelkerungswachstum": 150,
+      "eigenesEisen": 15,
+      "schiffsnamen": [
+        "Wellenross",
+        "Seewolf",
+        "Sturmvogel",
+        "Brandung"
+      ],
+      "beschreibung": "volk.daenen",
+      "ersteFahrt": "reric",
+      "ansicht": {
+        "pc": [
+          -3,
+          14,
+          51.4,
+          59
+        ],
+        "handy": [
+          7.8,
+          12.6,
+          53.7,
+          56.0
+        ]
+      }
+    },
+    {
+      "id": "norweger",
+      "name": "Norweger",
+      "heimat": "kaupang",
+      "beschreibung": "volk.norweger",
+      "start": {
+        "leute": 35,
+        "krieger": 30,
+        "nahrung": 180,
+        "eisen": 40,
+        "silber": 100
+      },
+      "bevoelkerungswachstum": 110,
+      "eigenesEisen": 35,
+      "schiffsnamen": [
+        "Fjordhengst",
+        "Nordstern",
+        "Eisvogel",
+        "Wogenreiter"
+      ],
+      "ersteFahrt": "lindisfarne",
+      "ansicht": {
+        "pc": [
+          -4,
+          16,
+          53,
+          62
+        ],
+        "handy": [
+          7.5,
+          12.7,
+          57.9,
+          60.2
+        ]
+      }
+    },
+    {
+      "id": "schweden",
+      "name": "Schweden",
+      "heimat": "birka",
+      "beschreibung": "volk.schweden",
+      "start": {
+        "leute": 40,
+        "krieger": 28,
+        "nahrung": 200,
+        "eisen": 25,
+        "silber": 200
+      },
+      "bevoelkerungswachstum": 125,
+      "eigenesEisen": 25,
+      "schiffsnamen": [
+        "Ostfahrer",
+        "Seeadler",
+        "Bernsteinwolf",
+        "Waräger"
+      ],
+      "ersteFahrt": "grobina",
+      "ansicht": {
+        "pc": [
+          8,
+          26,
+          54,
+          61.5
+        ],
+        "handy": [
+          15,
+          20.2,
+          58.2,
+          60.5
+        ]
+      }
+    }
   ]
 }

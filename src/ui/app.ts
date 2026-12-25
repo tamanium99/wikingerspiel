@@ -1,28 +1,34 @@
 // Die Anzeige: verbindet Karte, Knöpfe und Spielregeln.
-import { DATEN as D, ort, weg } from '../core/daten';
+import { datenFuer, ort, VOELKER, weg } from '../core/daten';
 import { punktAufWeg } from '../core/geo';
 import {
   type Absicht, absichtenFuer, aktuelleBeute, ergaenzen, fahrtDauer, kannHandeln, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung,
   besitzEinstellen, daheimVerkaufen, mindestGarnison, neuesSpiel, ohneKampfHeim, type Plan, type Schwerpunkt, schlachtBeenden, verteidigung, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
 } from '../core/regeln';
-import { t } from '../i18n/text';
+import { heimatSetzen, t } from '../i18n/text';
 import { angebot, faktor, kaufpreis, LAGERPLATZ, lagerBelegt, lejrePreis, verkaufspreis, WAREN } from '../core/handel';
-import { type Ablage, alsDateiSichern, ausDateiLaden, laden, speichern } from '../speicher';
+import { type Ablage, alsDateiSichern, ausDateiLaden, laden, speichern, sperren } from '../speicher';
+
 import { Karte, type OrtBild, type SchiffAnzeige } from './karte';
 import { type Aufstellung, schlachtAufstellen, schlachtWeiter, ueberlebende } from '../core/schlacht';
 import { SchlachtAnsicht } from './schlacht';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const TESTMODUS = new URLSearchParams(location.search).has('test');
+const gespeichert = laden();
+const ERSTER_START = !gespeichert;
+const D = datenFuer(gespeichert?.stand.volk ?? 'daenen');
 const r = D.regeln;
+heimatSetzen(ort(D, D.heimat).name);
 
-let ablage: Ablage = laden() ?? { stand: neuesSpiel(D, Date.now()), echtZeit: Date.now(), gesehenBis: Date.now(), einstellungen: { weltAnhalten: true, selbstKaempfen: true } };
+let ablage: Ablage = gespeichert ?? { stand: neuesSpiel(D, Date.now()), echtZeit: Date.now(), gesehenBis: Date.now(), einstellungen: { weltAnhalten: true, selbstKaempfen: true } };
 let schlachtLaeuft = false;
 ergaenzen(D, ablage.stand);
 let tempo = 1;
 let blattInhalt: (() => void) | null = null;
 const karte = new Karte($<HTMLCanvasElement>('#karte'));
 karte.orte = D.orte;
+karte.ansicht = D.volk.ansicht;
 
 /** Welches Bildchen ein Ort auf der Karte bekommt. */
 function ortsbild(id: string): OrtBild {
@@ -367,8 +373,8 @@ function zeigeLejre(): void {
   const siedlungen = Object.entries(st.siedlungen).map(([id, s]) => `${ort(D, id).name}: ${Math.floor(s.leute)}`).join(', ');
   const maxAus = Math.max(0, Math.min(Math.floor(st.leute), Math.floor(st.eisen / w.eisenProKrieger)));
   const bauGrund = kannSchiffBauen(D, st);
-  const html = `<h2>Lejre</h2>
-    <p>${t('ort.heimat')} ${t('lejre.wirtschaft')}<br>
+  const html = `<h2>${ort(D, D.heimat).name}</h2>
+    <p>${t('ort.heimat.' + D.volk.id)} ${t('lejre.wirtschaft')}<br>
     <small>${t('lejre.zuwachs', { nahrung: nahrung.toFixed(1), eisen: eisen.toFixed(1), leute: leute.toFixed(1), silber: steuer.toFixed(1) })}</small>
     ${siedlungen ? `<br><small>${t('lejre.siedlungen', { liste: siedlungen })}</small>` : ''}
     <br><small>${t('lejre.ruhm', { ruhm: Math.floor(st.ruhm), krieger: ((st.ruhm * r.ruhm.kriegerProRuhmProTag)).toFixed(1) })}</small></p>
@@ -424,6 +430,7 @@ function zeigeBericht(meldungen: Meldung[], titel: string, zusatz = ''): void {
   const html = `<h2>${titel}</h2>${zusatz ? `<p>${zusatz}</p>` : ''}${liste}
     <hr><h3>${t('einstellung.titel')}</h3>
     <label class="haken"><input type="checkbox" id="welt-anhalten" ${ablage.einstellungen.weltAnhalten ? 'checked' : ''}> ${t('einstellung.weltAnhalten')}</label>
+    <p>${t('volk.jetzt', { volk: D.volk.name })}</p>
     <button id="neu" class="klein">${t('knopf.neuesSpiel')}</button>
     <p class="quelle">${t('quelle')}</p>`;
   blattOeffnen(html, () => {});
@@ -433,9 +440,24 @@ function zeigeBericht(meldungen: Meldung[], titel: string, zusatz = ''): void {
   });
   $('#neu').addEventListener('click', () => {
     if (!confirm(t('frage.neuesSpiel'))) return;
-    ablage = { stand: neuesSpiel(D, Date.now()), echtZeit: Date.now(), gesehenBis: Date.now(), einstellungen: ablage.einstellungen };
-    speichern(ablage); blattSchliessen(); aktualisieren();
+    zeigeVolkWahl(true);
   });
+}
+
+/** Volk wählen: beim ersten Start und bei jedem neuen Spiel. */
+function zeigeVolkWahl(neu: boolean): void {
+  const html = `<h2>${t('volk.titel')}</h2><p>${t('volk.text')}</p>
+    ${VOELKER.map((v) => `<div class="volk"><h3>${v.name}</h3><p>${t(v.beschreibung)}</p>
+      <button class="volk-wahl" data-volk="${v.id}">${t('volk.waehlen', { volk: v.name })}</button></div>`).join('')}`;
+  blattOeffnen(html, () => {});
+  document.querySelectorAll<HTMLButtonElement>('#blatt .volk-wahl').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.volk!;
+    if (!neu && id === D.volk.id) { blattSchliessen(); return; }
+    const jetzt = Date.now();
+    speichern({ stand: neuesSpiel(datenFuer(id), jetzt), echtZeit: jetzt, gesehenBis: jetzt, einstellungen: ablage.einstellungen });
+    sperren();
+    location.reload();
+  }));
 }
 
 // ---------- Schlacht ----------
@@ -546,6 +568,7 @@ function start(): void {
     if (!datei) return;
     const neu = await ausDateiLaden(datei);
     if (!neu) { hinweis(t('fehler.dateiKaputt')); return; }
+    if ((neu.stand.volk ?? 'daenen') !== D.volk.id) { speichern(neu); sperren(); location.reload(); return; }
     ablage = neu; speichern(ablage); blattSchliessen(); takt(); hinweis(t('geladen'));
   });
 
@@ -570,7 +593,8 @@ function start(): void {
   speichern(ablage);
   aktualisieren();
   karte.startansicht();
-  if (ablage.stand.fahrten === 0) hinweis(t('start.hinweis'));
+  if (ablage.stand.fahrten === 0) hinweis(t('start.hinweis', { ziel: ort(D, D.volk.ersteFahrt).name }));
+  if (ERSTER_START) zeigeVolkWahl(false);
 
   setInterval(takt, 500);
   document.addEventListener('visibilitychange', () => {

@@ -121,8 +121,10 @@ function freeLine(a, b) {
 }
 const cellToLatLon = (i) => [Math.round((box.n - (Math.floor(i / NX) + 0.5) * DY) * 1000) / 1000, Math.round((box.w + ((i % NX) + 0.5) * DX) * 1000) / 1000];
 
-const heim = orte.orte.find((o) => o.id === orte.heimat);
+// Wege von jeder möglichen Heimat aus: Dänen (Lejre), Norweger (Kaupang), Schweden (Birka)
+const HEIMATEN = ['lejre', 'kaupang', 'birka'];
 const wege = {};
+for (const heim of HEIMATEN.map((id) => orte.orte.find((o) => o.id === id)))
 for (const ziel of orte.orte) {
   if (ziel.id === heim.id) continue;
   let path; try { path = astar(nearestWater(...heim.lage), nearestWater(...ziel.lage)); } catch (e) { throw new Error(ziel.id + ': ' + e.message + ' ' + nearestWater(...ziel.lage) + ' ' + nearestWater(...heim.lage)); }
