@@ -180,12 +180,14 @@ export class Karte {
   hinfahren(ids: string[], dauerMs = 1200): void {
     const lagen = ids.map((id) => this.orte.find((o) => o.id === id)?.lage).filter((l): l is LatLon => !!l);
     if (!lagen.length) return;
-    const breite = this.canvas.clientWidth - 120, hoehe = this.canvas.clientHeight - 160;
+    // rechts mehr Rand, denn dort stehen die Namen neben den Orten
+    const breite = this.canvas.clientWidth - 200, hoehe = this.canvas.clientHeight - 160;
     const lat = lagen.map((l) => l[0]), lon = lagen.map((l) => l[1]);
     const w = Math.min(...lon), e = Math.max(...lon), s = Math.min(...lat), n = Math.max(...lat);
     const zielZoom = Math.min(this.zoom, breite / Math.max(0.5, (e - w) * KX), hoehe / Math.max(0.5, n - s));
     const von = { m: [...this.mitte] as Punkt, z: this.zoom };
-    const zu = { m: [(w + e) / 2, (s + n) / 2] as Punkt, z: Math.max(this.kleinsterZoom(), zielZoom) };
+    const zz = Math.max(this.kleinsterZoom(), zielZoom);
+    const zu = { m: [(w + e) / 2 + 40 / (zz * KX), (s + n) / 2] as Punkt, z: zz };
     const t0 = performance.now();
     const schritt = (t: number) => {
       const a = Math.min(1, (t - t0) / dauerMs), k = a < 0.5 ? 2 * a * a : 1 - Math.pow(-2 * a + 2, 2) / 2;

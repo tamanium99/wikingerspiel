@@ -55,6 +55,14 @@ Noch nicht online. Alles liegt auf dem Zweig `claude/project-thread-tdu6hv`. Die
 - Handel: Wer viel auf einmal kauft oder verkauft, drückt den Preis stärker (`druckProTeil` 0,003 statt 0,002 in waren.json).
 - Ergebnis im Probelauf (30 Tage): nach 7 Tagen etwa 1.100 bis 3.100 Silber, nach 30 Tagen etwa 200 bis 27.000 (meist 6.000 bis 19.000), vorher 7.500 bis 80.000.
 
+**Feinschliff Handy** (26.12.)
+- Fenster unten: feste Kopfzeile mit Name und ✕, nur der Inhalt rollt. Beim Öffnen eines anderen Fensters steht man wieder oben.
+- Losfahren-Knopf bleibt beim Rollen unten sichtbar. Regler mit großem Daumenknopf und gefüllter Spur.
+- Meldung oben auf der Karte höchstens zwei Zeilen, Antippen öffnet den Bericht. Meldungs-Kärtchen am Handy schmaler.
+- Hinweise für den Anfang verdecken keine Regler und kein ✕ mehr (sie warten, solange ein anderes Fenster offen ist).
+- Schlacht: „Angriff!“ schickt alle Trupps los, sie suchen sich danach selbst den nächsten Gegner, bis man einem Trupp etwas anderes befiehlt. Übungskampf dauert damit 1 bis 2 Minuten (Regelwerte unverändert). Zahlen und Mutbalken rücken im Gedränge auseinander. Kopfzeile am Handy in zwei Reihen.
+- Heimat: Schiffbau und Saga weiter nach oben.
+
 ## Fehlt oder offen
 - Kämpfer gestalten: Die Figuren in der Schlacht sind noch klein und einfach.
 - Wann hat man gewonnen? Name des Spiels? (Bauplan „Noch offen“)
@@ -63,4 +71,4 @@ Noch nicht online. Alles liegt auf dem Zweig `claude/project-thread-tdu6hv`. Die
 ## Bekannte Schwächen
 - Spielstände vom 17.12. laufen weiter, bekommen aber die Dänen.
 - Im Testmodus laufen die Uhrzeiten im Bericht der echten Uhr voraus.
-- Die Schlacht ist am Handy eng.
+- Die Schlacht ist am Handy eng (besser seit 26.12., Truppnamen in der Leiste werden bei 4 Trupps noch getrennt).

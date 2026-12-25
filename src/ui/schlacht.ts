@@ -80,6 +80,8 @@ export class SchlachtAnsicht {
   private leisteSchluessel = '';
   private ziehen: null | { id: number; x: number; y: number; bewegt: boolean; px: number; py: number } = null;
   private tasten = (e: KeyboardEvent) => this.taste(e);
+  /** Trupps, die von selbst den nächsten Gegner suchen (nach „Angriff!“), bis man ihnen etwas anderes befiehlt */
+  private stuermen = new Set<number>();
 
   constructor(
     private s: SchlachtStand,
@@ -143,7 +145,7 @@ export class SchlachtAnsicht {
       const dt = Math.min(0.25, (jetzt - this.letzte) / 1000);
       this.letzte = jetzt;
       const spiel = this.pause || this.aufstellung || this.s.ende ? 0 : dt * this.tempo;
-      if (spiel > 0) schlachtWeiter(this.s, spiel);
+      if (spiel > 0) { schlachtWeiter(this.s, spiel); this.weiterStuermen(); }
       this.animation += dt;
       this.bildZeit += (dt * 1000 - this.bildZeit) * 0.05;
       if (!this.sparen && this.animation > 3 && this.bildZeit > 40 && this.dpr > 1) { this.sparen = true; this.groesse(); }
@@ -166,15 +168,13 @@ export class SchlachtAnsicht {
     this.huelle.querySelectorAll<HTMLButtonElement>('[data-b]').forEach((b) => b.addEventListener('click', () => {
       if (this.gewaehlt === null) { this.hinweis(t('schlacht.erstWaehlen')); return; }
       const art = b.dataset.b as 'halten' | 'schildwall' | 'rueckzug';
+      this.stuermen.delete(this.gewaehlt);
       befehlen(this.s, this.gewaehlt, { art });
       this.ton('klick');
     }));
     this.huelle.querySelector('#s-alle')!.addEventListener('click', () => {
-      for (const tr of this.s.trupps) {
-        if (tr.seite !== 'wir' || tr.zustand !== 'kaempft') continue;
-        const ziel = this.naechsterFeind(tr);
-        if (ziel) befehlen(this.s, tr.id, { art: 'angreifen', ziel: ziel.id });
-      }
+      this.alleAngreifen();
+      this.hinweis(t('schlacht.losHinweis'));
       this.ton('ruf');
     });
     const p = this.huelle.querySelector<HTMLButtonElement>('#s-pause')!;
@@ -208,11 +208,31 @@ export class SchlachtAnsicht {
     if (an('schlachtKlang')) klang(name, laut);
   }
 
-  /** Aufstellung vorbei: die Zeit läuft, das Horn ruft. */
+  /** Alle eigenen Trupps stürmen auf den nächsten Gegner los und suchen sich danach selbst den nächsten. */
+  private alleAngreifen(): void {
+    for (const tr of this.s.trupps) {
+      if (tr.seite !== 'wir' || tr.zustand !== 'kaempft') continue;
+      this.stuermen.add(tr.id);
+      const ziel = this.naechsterFeind(tr);
+      if (ziel) befehlen(this.s, tr.id, { art: 'angreifen', ziel: ziel.id });
+    }
+  }
+
+  /** Wer stürmt und keinen Gegner mehr hat, nimmt sich den nächsten vor. */
+  private weiterStuermen(): void {
+    for (const tr of this.s.trupps) {
+      if (!this.stuermen.has(tr.id) || tr.zustand !== 'kaempft' || tr.befehl.art !== 'halten') continue;
+      const ziel = this.naechsterFeind(tr);
+      if (ziel) befehlen(this.s, tr.id, { art: 'angreifen', ziel: ziel.id });
+    }
+  }
+
+  /** Aufstellung vorbei: die Zeit läuft, das Horn ruft, alle stürmen los. */
   private losgehen(): void {
     this.aufstellung = false;
     this.huelle.classList.remove('aufstellung');
-    this.hinweis(t(this.gewaehlt === null ? 'schlacht.hinweis' : 'schlacht.befehlHinweis'));
+    this.alleAngreifen();
+    this.hinweis(t('schlacht.losHinweis'));
     this.gross(t('schlacht.angriff'), 'angriff');
     this.ton('horn');
   }
@@ -376,6 +396,7 @@ export class SchlachtAnsicht {
     if (this.gewaehlt === null) return;
     if (this.aufstellung) { aufstellen(this.s, this.gewaehlt, x, y); return; }
     const feind = this.unter('feind', x, y, m);
+    this.stuermen.delete(this.gewaehlt);
     if (feind) befehlen(this.s, this.gewaehlt, { art: 'angreifen', ziel: feind.id });
     else befehlen(this.s, this.gewaehlt, { art: 'gehen', x: Math.max(10, Math.min(F.breite - 10, x)), y: Math.max(10, Math.min(F.hoehe - 10, y)) });
     this.hinweis(t('schlacht.befehlHinweis'));
@@ -764,7 +785,7 @@ export class SchlachtAnsicht {
     for (const tr of reihen) this.truppZeichnen(tr);
     this.pfeileZeichnen(m);
     for (const p of this.teilchen) if (p.art === 'funke') this.funkeZeichnen(p);
-    for (const tr of reihen) this.beschriftung(tr, m);
+    this.beschriftungen(reihen, m);
     for (const p of this.teilchen) if (p.art === 'text') this.textZeichnen(p, m);
     ctx.restore();
     this.kopfZeigen();
@@ -1099,28 +1120,62 @@ export class SchlachtAnsicht {
     });
   }
 
-  private beschriftung(tr: Trupp, m: number): void {
+  /** Zahl und Mutbalken unter jedem Trupp. Im Gedränge rücken die Schilder auseinander, damit nichts übereinander steht. */
+  private beschriftungen(reihen: Trupp[], m: number): void {
+    const { ctx } = this;
+    const skal = Math.max(1, 1.1 / Math.max(0.5, m));
+    ctx.font = `700 ${Math.round(12 * skal)}px Georgia, serif`;
+    const hoehe = 23 * skal, luft = 2 * skal;
+    const gesetzt: { h: number; v: number; b: number }[] = [];
+    const liste = reihen.map((tr) => {
+      const text = this.schildText(tr);
+      const b = Math.max(40 * skal, ctx.measureText(text).width) + 6 * skal;
+      // Lage auf dem Bildschirm: waagerecht h, senkrecht v (oben klein)
+      const h = this.quer ? -tr.y : tr.x;
+      const v = (this.quer ? tr.x : tr.y) + radius(tr) + 2 * skal;
+      return { tr, text, b, h, v, v0: v };
+    }).sort((a, b) => a.v - b.v);
+    for (const l of liste) {
+      for (let runde = 0; runde < 6; runde++) {
+        const stoss = gesetzt.find((g) => Math.abs(g.h - l.h) < (g.b + l.b) / 2 && Math.abs(g.v - l.v) < hoehe + luft);
+        if (!stoss) break;
+        l.v = stoss.v + hoehe + luft;
+      }
+      gesetzt.push({ h: l.h, v: l.v, b: l.b });
+      this.beschriftung(l.tr, l.text, skal, l.v - l.v0);
+    }
+  }
+
+  private schildText(tr: Trupp): string {
+    const flieht = tr.zustand === 'flieht';
+    const lang = tr.id === this.gewaehlt;
+    return `${Math.round(tr.mann)}${lang ? ' ' + t('truppe.' + tr.art) : ''}${flieht ? ' · ' + t('schlacht.flieht') : tr.befehl.art === 'schildwall' ? ' · ' + t('schlacht.schildwall') : ''}`;
+  }
+
+  private beschriftung(tr: Trupp, text: string, skal: number, versatz: number): void {
     const { ctx } = this;
     const flieht = tr.zustand === 'flieht';
     const r = radius(tr);
-    const skal = Math.max(1, 1.1 / Math.max(0.5, m));
-    ctx.font = `700 ${Math.round(12 * skal)}px Georgia, serif`;
     ctx.textAlign = 'center';
-    const lang = tr.id === this.gewaehlt;
-    const text = `${Math.round(tr.mann)}${lang ? ' ' + t('truppe.' + tr.art) : ''}${flieht ? ' · ' + t('schlacht.flieht') : tr.befehl.art === 'schildwall' ? ' · ' + t('schlacht.schildwall') : ''}`;
     this.aufrecht(tr.x, tr.y, () => {
-    const ty = r + 13 * skal;
-    ctx.lineWidth = 3.5; ctx.strokeStyle = flieht ? 'rgba(120,20,10,0.9)' : 'rgba(240,232,210,0.92)';
+    const ty = r + 13 * skal + versatz;
+    // weggerückt: feiner Strich zurück zum Trupp
+    if (versatz > 1) {
+      ctx.strokeStyle = 'rgba(30,20,10,0.45)'; ctx.lineWidth = 1.2 * skal;
+      ctx.beginPath(); ctx.moveTo(0, r + 2 * skal); ctx.lineTo(0, ty - 11 * skal); ctx.stroke();
+    }
+    ctx.lineWidth = 3.5 * Math.min(1.4, skal); ctx.lineJoin = 'round';
+    ctx.strokeStyle = flieht ? 'rgba(120,20,10,0.9)' : tr.seite === 'feind' ? 'rgba(220,228,240,0.92)' : 'rgba(240,232,210,0.92)';
     ctx.strokeText(text, 0, ty);
-    ctx.fillStyle = flieht ? '#fff' : '#2a1d12'; ctx.fillText(text, 0, ty);
+    ctx.fillStyle = flieht ? '#fff' : tr.seite === 'feind' ? '#1d2a40' : '#2a1d12'; ctx.fillText(text, 0, ty);
     // Mutbalken
     const bw = 40 * skal, bh = 5 * skal, by = ty + 4 * skal;
     ctx.fillStyle = 'rgba(30,20,10,0.7)'; ctx.fillRect(-bw / 2 - 1, by - 1, bw + 2, bh + 2);
     const mut = Math.max(0, Math.min(1, tr.mut));
     ctx.fillStyle = mut > 0.6 ? '#6fae4a' : mut > 0.3 ? '#e0b33a' : '#c0392b';
     ctx.fillRect(-bw / 2, by, bw * mut, bh);
-    ctx.textAlign = 'start';
     });
+    ctx.textAlign = 'start';
   }
 }
 

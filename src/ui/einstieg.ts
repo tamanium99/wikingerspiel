@@ -236,7 +236,7 @@ function zeigen(s: Schritt | null): void {
   if (s?.ort) {
     // liegt der Ort außerhalb, schwenkt die Karte sanft hin
     const id = s.ort(D), p = karte.bildPunkt(id), c = document.getElementById('karte')!;
-    if (!p || p[0] < 30 || p[1] < 30 || p[0] > c.clientWidth - 30 || p[1] > c.clientHeight - 30) karte.hinfahren([D.heimat, id]);
+    if (!p || p[0] < 30 || p[1] < 30 || p[0] > c.clientWidth - 100 || p[1] > c.clientHeight - 30) karte.hinfahren([D.heimat, id]);
   }
   if (!s) { blase?.classList.add('weg'); const b = blase; setTimeout(() => b?.remove(), 300); blase = null; return; }
   blase?.remove();
@@ -267,8 +267,14 @@ function platzieren(): void {
   const bw = b.offsetWidth, bh = b.offsetHeight;
   const vw = window.innerWidth, vh = window.innerHeight;
   let x: number | null = null, y = 0, oben = true, frei = false;
+  // Ist ein Fenster offen und das Ziel liegt nicht darin, wartet die Blase unsichtbar (sie läge sonst über Text oder ✕)
+  const fensterOffen = !document.getElementById('blatt')!.hidden;
+  const zielEl = s.ziel ? (typeof s.ziel === 'string' ? document.querySelector<HTMLElement>(s.ziel) : s.ziel()) : null;
+  const verstecken = fensterOffen && !zielEl?.closest('#blatt');
+  b.style.visibility = verstecken ? 'hidden' : '';
+  if (verstecken) { requestAnimationFrame(platzieren); return; }
   if (s.ziel) {
-    const el = typeof s.ziel === 'string' ? document.querySelector<HTMLElement>(s.ziel) : s.ziel();
+    const el = zielEl;
     if (el && el.offsetParent) {
       el.classList.add('ein-ziel');
       const r = el.getBoundingClientRect();
@@ -281,7 +287,8 @@ function platzieren(): void {
         y = oben ? r.top - 14 : r.bottom + 14;
         // im Fenster und unten kein Platz (Handy): Blase ganz nach oben, der Knopf leuchtet
         const bt = document.getElementById('blatt')!.getBoundingClientRect().top;
-        if (oben && el.closest('#blatt') && bt > bh + 70) { x = null; frei = true; y = bt - 10; }
+        // reicht der Platz über dem Fenster nicht, dann ganz oben (deckt höchstens die Kopfzeile, nicht Regler und Knöpfe)
+        if (oben && el.closest('#blatt') && (bt > bh + 16 || !s.oben)) { x = null; frei = true; y = Math.max(bt - 8, bh + 8); }
       }
     }
   }

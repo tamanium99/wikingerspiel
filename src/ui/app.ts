@@ -168,8 +168,16 @@ function schiffeZeichnen(st: Spielstand): void {
 // ---------- Blatt (Fenster unten) ----------
 
 function blattOeffnen(html: string, neuZeichnen: () => void): void {
-  $('#blatt-inhalt').innerHTML = html;
+  const inhalt = $('#blatt-inhalt'), kopf = $('#blatt-titel');
+  const vorher = kopf.textContent;
+  inhalt.innerHTML = html;
+  // Die Überschrift wandert in die feste Kopfzeile neben das ✕, damit beim Rollen nichts darüber schwebt
+  const h2 = inhalt.firstElementChild?.tagName === 'H2' ? inhalt.firstElementChild : null;
+  kopf.replaceChildren(...(h2 ? [h2] : []));
+  const neu = $('#blatt').hidden || kopf.textContent !== vorher;
   $('#blatt').hidden = false;
+  if (neu) inhalt.scrollTop = 0;
+  reglerFuellen();
   blattInhalt = neuZeichnen;
 }
 
@@ -182,6 +190,9 @@ function fehlerZeigen(grund: string | null): boolean {
   if (!grund) return false;
   const f = document.querySelector('#blatt .fehler');
   if (f) f.textContent = t(grund);
+  // Steht die Fehlerzeile außer Sicht (langes Fenster), zeigt die Zeile oben den Grund
+  const sicht = $('#blatt-inhalt').getBoundingClientRect(), fr = f?.getBoundingClientRect();
+  if (!fr || fr.top > sicht.bottom || fr.bottom < sicht.top) hinweis(t(grund));
   return true;
 }
 
@@ -208,6 +219,14 @@ function mannschaftWahl(st: Spielstand, vorschlag: number, min: number, platz = 
   const wert = Math.max(Math.min(vorschlag, max), Math.min(min, max));
   return `<label>${t('ort.mannschaft')}: <b id="mann-zahl">${wert}</b>
     <input type="range" id="wahl-mann" min="${Math.min(min, max)}" max="${Math.max(max, 0)}" value="${wert}"></label>`;
+}
+
+/** Gefüllter Teil der Reglerspur (Anzeige) */
+function reglerFuellen(): void {
+  document.querySelectorAll<HTMLInputElement>('#blatt input[type=range]').forEach((el) => {
+    const min = Number(el.min) || 0, max = Number(el.max) || 100;
+    el.style.setProperty('--fuell', `${max > min ? ((Number(el.value) - min) / (max - min)) * 100 : 100}%`);
+  });
 }
 
 function verbindeRegler(id: string, anzeigeId: string, extra?: (v: number) => void): void {
@@ -488,15 +507,16 @@ function zeigeLejre(): void {
     ${nahrungHinweis(D, st, dauerText)}
     <h3>${t('lejre.ausruesten')}</h3>
     <p>${t('lejre.ausruestenText', { eisen: w.eisenProKrieger * D.volk.ausruestungKosten })}</p>
-    <label>Anzahl: <b id="aus-zahl">${Math.min(maxAus, 5)}</b>
+    <label>${t('lejre.anzahl')}: <b id="aus-zahl">${Math.min(maxAus, 5)}</b>
       <input type="range" id="wahl-aus" min="0" max="${maxAus}" value="${Math.min(maxAus, 5)}"></label>
     <button id="ausruesten" ${maxAus ? '' : 'disabled'}>${t('knopf.ausruesten')}</button>
     ${st.lager.schwerter ? `<button id="ausruesten-schwert" class="klein">${t('knopf.ausruestenSchwert', { n: Math.min(st.lager.schwerter, Math.floor(st.leute)) })}</button>` : ''}
     ${silberHtml(D, st)}
+    ${schiffBauHtml(D, st)}
+    ${sagaTafel(st)}
     ${titelTafel(st)}
     ${anfuehrerTafel(st, dauerText)}
     ${laenderTafel(st)}
-    ${sagaTafel(st)}
     <h3>${t('lager.titel', { belegt: lagerBelegt(st.lager), platz: LAGERPLATZ })}</h3>
     ${Object.keys(st.lager).length ? `<table class="tafel lager">${Object.entries(st.lager).map(([w, n]) => `<tr><td>${Math.floor(n)} ${t('ware.' + w)}</td>
       <td><button class="klein daheim-vk" data-ware="${w}">${t('knopf.daheimVerkaufen', { preis: lejrePreis(w) })}</button></td></tr>`).join('')}</table>
@@ -504,7 +524,6 @@ function zeigeLejre(): void {
     <h3>${t('lejre.uebung')}</h3>
     <p>${t('lejre.uebungText')}</p>
     <button id="uebung" class="klein">${t('knopf.uebung')}</button>
-    ${schiffBauHtml(D, st)}
     <p class="fehler"></p>`;
   blattOeffnen(html, zeigeLejre);
   anfuehrerKnoepfe(st, fehlerZeigen, () => { aktualisieren(); zeigeLejre(); });
@@ -667,7 +686,10 @@ function takt(): void {
 let hinweisZeit = 0;
 function hinweis(text: string): void {
   const h = $('#hinweis');
-  h.textContent = text;
+  const zeile = document.createElement('span');
+  zeile.textContent = text;
+  h.replaceChildren(zeile);
+  h.title = text;
   h.hidden = false;
   clearTimeout(hinweisZeit);
   hinweisZeit = window.setTimeout(() => (h.hidden = true), 7000);
@@ -681,7 +703,13 @@ function start(): void {
   $('#blatt-zu').textContent = '✕';
   $('#blatt-zu').setAttribute('aria-label', t('knopf.schliessen'));
   $('#blatt-zu').addEventListener('click', blattSchliessen);
+  $('#blatt').addEventListener('input', reglerFuellen);
   $('#knopf-lejre').addEventListener('click', zeigeLejre);
+  // Lange Meldungen sind oben gekürzt; Antippen zeigt alles im Bericht
+  $('#hinweis').addEventListener('click', () => {
+    $('#hinweis').hidden = true;
+    zeigeBericht(ablage.stand.meldungen.slice(-20), t('bericht.alle'));
+  });
   $('#schiffe').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (!b) return;

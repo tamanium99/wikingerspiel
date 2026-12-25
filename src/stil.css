@@ -26,19 +26,46 @@ button.haupt { background: var(--rot); color: #fff; border-color: var(--rot); fo
 button:disabled { opacity: .45; cursor: default; }
 button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 #blatt {
-  position: fixed; left: 0; right: 0; bottom: 0; max-height: 78dvh; overflow-y: auto; z-index: 10;
+  position: fixed; left: 0; right: 0; bottom: 0; max-height: 78dvh; z-index: 10;
+  display: flex; flex-direction: column; overflow: hidden;
   background: var(--papier); border-top: 3px solid var(--rot); border-radius: 14px 14px 0 0;
-  padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(0,0,0,.25);
+  box-shadow: 0 -6px 24px rgba(0,0,0,.25);
+}
+#blatt[hidden] { display: none; }
+/* feste Kopfzeile: Überschrift links, ✕ rechts; nur der Inhalt darunter rollt */
+#blatt-kopf {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 10px 7px 16px;
+  border-bottom: 1px solid rgba(185,162,122,.55); background: linear-gradient(#fbf6e8, var(--papier));
+}
+#blatt-titel { flex: 1; min-width: 0; }
+#blatt-titel h2 { margin: 0; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+#blatt-inhalt {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 4px 16px calc(16px + env(safe-area-inset-bottom));
 }
 @media (min-width: 700px) {
   #blatt { left: auto; right: 16px; bottom: 16px; top: 70px; width: 380px; max-height: none; border-radius: 12px; border: 2px solid var(--rot); }
 }
-#blatt-zu { position: sticky; top: 0; float: right; min-height: 36px; padding: 4px 12px; }
-#blatt h2 { margin: 6px 0 8px; }
+#blatt-zu { flex: 0 0 auto; min-width: 44px; min-height: 40px; padding: 4px 12px; font-size: 17px; }
+#blatt-inhalt h2 { margin: 6px 0 8px; }
 #blatt h3 { margin: 16px 0 4px; font-size: 16px; }
 #blatt label { display: block; margin: 10px 0; }
-#blatt input[type=range] { width: 100%; height: 32px; accent-color: var(--rot); }
-#blatt select { font: inherit; padding: 6px; margin-left: 6px; }
+/* Regler: großer Knopf zum Greifen mit dem Daumen, gefüllte Spur zeigt die Menge */
+#blatt input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 42px; margin: 0; background: transparent; touch-action: pan-y; --fuell: 0%; }
+#blatt input[type=range]:focus { outline: none; }
+#blatt input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; border: 1px solid #b9a27a;
+  background: linear-gradient(90deg, #a8281d, var(--rot) var(--fuell), #e9dfc8 var(--fuell)); }
+#blatt input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #c8402f, var(--rot) 60%, #5e110b); border: 3px solid #fffaf0; box-shadow: 0 0 0 1px #5e110b, 0 2px 5px rgba(0,0,0,.35); }
+#blatt input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 1px #5e110b, 0 0 0 5px rgba(224,179,58,.6); }
+#blatt input[type=range]::-moz-range-track { height: 10px; border-radius: 5px; border: 1px solid #b9a27a; background: #e9dfc8; }
+#blatt input[type=range]::-moz-range-progress { height: 10px; border-radius: 5px; background: var(--rot); }
+#blatt input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--rot); border: 3px solid #fffaf0; box-shadow: 0 0 0 1px #5e110b, 0 2px 5px rgba(0,0,0,.35); }
+#blatt input[type=range]:disabled { opacity: .45; }
+#blatt select { font: inherit; padding: 6px 8px; margin-left: 6px; min-height: 40px; border-radius: 6px; border: 1px solid var(--rand); background: #fffaf0; color: var(--tinte); max-width: 100%; }
+#blatt .hinweis { font-size: 14px; line-height: 1.4; }
+/* Hauptknopf zum Losfahren bleibt beim Rollen unten sichtbar */
+#blatt-inhalt > #los { position: sticky; bottom: 6px; z-index: 2; min-height: 50px; font-size: 17px; box-shadow: 0 -8px 14px 2px rgba(245,238,220,.9), 0 3px 8px rgba(0,0,0,.25); }
 #blatt .haupt, #blatt button#ausruesten { width: 100%; margin-top: 6px; }
 #blatt ul { padding-left: 18px; }
 #blatt li { margin-bottom: 8px; }
@@ -47,16 +74,19 @@ button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 .hinweis { color: #6b5a44; font-style: italic; }
 .quelle { font-size: 11px; color: #8a7a65; }
 #hinweis {
-  position: absolute; left: 8px; right: 8px; top: 8px; z-index: 5; padding: 10px 12px; border-radius: 8px;
-  background: rgba(59,42,26,.92); color: var(--papier); font-size: 14px;
+  position: absolute; left: 8px; right: 8px; top: 6px; z-index: 5; padding: 6px 11px; border-radius: 8px;
+  background: rgba(59,42,26,.9); color: var(--papier); font-size: 13.5px; line-height: 1.3; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,.25); max-width: 560px; margin: 0 auto;
 }
+#hinweis[hidden] { display: none; }
+#hinweis > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 #test { position: absolute; right: 8px; bottom: 8px; z-index: 4; background: #fff8; padding: 4px 6px; border-radius: 6px; font-size: 12px; }
 #test button { min-height: 30px; padding: 2px 8px; margin-left: 4px; }
 #test button.an { background: var(--rot); color: #fff; }
 .wahl { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
 .wahl button { flex: 1; padding: 8px 4px; font-size: 14px; }
 .wahl button.an { background: var(--tinte); color: var(--papier); border-color: var(--tinte); }
-.tafeln { display: flex; gap: 8px; }
+.tafeln { display: flex; gap: 10px; align-items: flex-start; }
 .tafel { border-collapse: collapse; font-size: 13px; flex: 1; }
 .tafel th { text-align: left; border-bottom: 1px solid var(--rand); font-weight: 600; }
 .tafel td { padding: 2px 4px 2px 0; }
@@ -151,8 +181,12 @@ label.haken input { width: 22px; height: 22px; accent-color: var(--rot); }
 /* Schmaler Bildschirm (Handy): Kopfzeile in zwei Reihen, Leiste teilt sich die Breite */
 #schlacht { grid-template-columns: minmax(0, 1fr); }
 #schlacht .s-oben { flex-wrap: wrap; row-gap: 4px; }
-#schlacht .s-titel { max-width: 45%; flex: 0 1 auto; }
-#schlacht .s-waage { order: 5; flex: 1 0 100%; height: 8px; }
+/* Reihe 1: Titel und Ton, Reihe 2: Zahlen und Waage */
+#schlacht .s-oben { padding: 5px 10px 6px; }
+#schlacht .s-titel { max-width: none; flex: 1 1 calc(100% - 120px); }
+#schlacht .s-ton { order: 2; min-height: 30px; padding: 2px 10px; }
+#schlacht #s-stand { order: 4; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+#schlacht .s-waage { order: 5; flex: 1 1 60px; height: 8px; }
 #schlacht .s-leiste .s-chip { flex: 1 1 0; min-width: 76px; }
 #schlacht .s-chip-text { min-width: 0; overflow: hidden; }
 #schlacht .s-chip-art, #schlacht .s-chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -170,6 +204,8 @@ label.haken input { width: 22px; height: 22px; accent-color: var(--rot); }
   #schlacht #s-stand { font-size: 14px; }
   #schlacht .s-oben { flex-wrap: nowrap; }
   #schlacht .s-waage { order: 0; flex: 1 1 auto; height: 14px; max-width: 420px; }
+  #schlacht .s-titel { flex: 0 1 auto; max-width: 40%; }
+  #schlacht .s-ton, #schlacht #s-stand { order: 0; }
   #schlacht .s-leiste .s-chip { flex: 0 0 auto; }
   #schlacht .s-chip img { width: 34px; height: 34px; }
   #schlacht .s-seite { padding: 10px 12px 12px 0; gap: 10px; overflow-y: auto; }
@@ -194,3 +230,5 @@ label.haken input { width: 22px; height: 22px; accent-color: var(--rot); }
 .entscheidung-wahl { margin: 10px 0; }
 .entscheidung-wahl button { width: 100%; }
 .entscheidung-wahl small { display: block; margin-top: 3px; line-height: 1.35; }
+#blatt label.haken { display: flex; align-items: flex-start; gap: 10px; }
+#blatt label.haken input { flex: 0 0 auto; margin: 1px 0 0; }

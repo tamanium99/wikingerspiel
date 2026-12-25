@@ -34,7 +34,7 @@
 
 #ein-tipp {
   position: fixed; left: 0; top: 0; z-index: 40; width: min(300px, calc(100vw - 16px));
-  padding: 11px 13px 9px; border-radius: 12px; font-size: 15px; line-height: 1.4;
+  padding: 9px 12px 8px; border-radius: 12px; font-size: 14.5px; line-height: 1.35;
   background: #3b2a1a; color: #f5eedc; border: 2px solid #e0b33a; box-shadow: 0 8px 24px rgba(0,0,0,.45);
   animation: ein-tipp .35s cubic-bezier(.2,1.4,.4,1);
 }
@@ -47,8 +47,8 @@
 #ein-tipp.unten::after { bottom: auto; top: -11px; border-top: 0; border-bottom: 11px solid #e0b33a; }
 #ein-tipp.ohne-pfeil::after { display: none; }
 #ein-tipp b { color: #ffd24a; }
-.ein-tipp-knoepfe { display: flex; gap: 6px; justify-content: space-between; margin-top: 8px; }
-.ein-tipp-knoepfe button { min-height: 34px; padding: 4px 12px; }
+.ein-tipp-knoepfe { display: flex; gap: 6px; justify-content: space-between; align-items: center; margin-top: 6px; }
+.ein-tipp-knoepfe button { min-height: 36px; padding: 4px 14px; }
 .ein-tipp-knoepfe .ein-ok { background: #e0b33a; border-color: #e0b33a; color: #2b1d0e; font-weight: bold; }
 .ein-tipp-knoepfe .ein-aus { background: none; border-color: transparent; color: #cbbd9f; font-size: 12px; text-decoration: underline; }
 .ein-ziel { position: relative; z-index: 1; animation: ein-ziel 1.3s ease-in-out infinite !important; border-color: #e0b33a !important; }
