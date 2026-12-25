@@ -24,6 +24,10 @@ export interface Ort {
   waren?: Record<string, number>;
   /** Waren, die bei einem Überfall zu holen sind. */
   beuteWaren?: Record<string, number>;
+  /** Wie die Verteidiger in der Schlacht aufgestellt sind */
+  kampf?: 'kloster' | 'dorf' | 'stadt' | 'franken';
+  /** Ein Fluss läuft über das Schlachtfeld */
+  fluss?: boolean;
   /** Name links vom Ort statt rechts, wenn es sonst zu eng wird. */
   schild?: 'links';
   /** Nur bei Siedlungen: so viele Leute finden dort Platz. */

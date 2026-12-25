@@ -10,7 +10,7 @@ const TAG = 24 * STUNDE;
 const SCHRITT = 10 * 60_000; // höchstens 10 Minuten am Stück rechnen
 
 export type Auftrag =
-  | { art: 'ueberfall' | 'kundschaft'; ziel: string; abfahrt: number; ankunft: number; dauer: number }
+  | { art: 'ueberfall' | 'kundschaft'; ziel: string; abfahrt: number; ankunft: number; dauer: number; /** Schlacht selbst führen: Schiff wartet am Ziel */ selbst?: boolean }
   | { art: 'handel'; ziel: string; abfahrt: number; ankunft: number; dauer: number; silber: number;
       /** Waren aus dem Lager, die dort verkauft werden */ verkaufen: Record<string, number>;
       /** Ware, die dort für das Silber gekauft wird (oder keine) */ kaufen: string | null }
@@ -19,7 +19,7 @@ export type Auftrag =
 export interface Schiff {
   id: number;
   name: string;
-  zustand: 'daheim' | 'hinfahrt' | 'heimfahrt' | 'imBau';
+  zustand: 'daheim' | 'hinfahrt' | 'wartet' | 'heimfahrt' | 'imBau';
   mannschaft: number;
   auftrag: Auftrag | null;
   heimkehr: number; // nur bei heimfahrt
@@ -48,6 +48,8 @@ export type Meldung =
   | { zeit: number; art: 'kundschaft'; schiff: string; ziel: string; schaetzung: Exclude<Schaetzung, 'unbekannt'> }
   | { zeit: number; art: 'heimkehr'; schiff: string; mannschaft: number; ladung: Beute; waren: Record<string, number>; verkauftDaheim: number }
   | { zeit: number; art: 'schiffFertig'; schiff: string }
+  | { zeit: number; art: 'bereit'; schiff: string; ziel: string }
+  | { zeit: number; art: 'abgebrochen'; schiff: string; ziel: string }
   | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean };
 
 /** Eine eigene Siedlung auf freiem Land (Färöer, Island, Dublin). */
@@ -157,7 +159,7 @@ export function kannHandeln(d: Daten, st: Spielstand, zielId: string): string | 
 
 function mannschaftUnterwegs(st: Spielstand): number {
   return st.schiffe.reduce((a, s) => {
-    if (s.zustand !== 'hinfahrt' && s.zustand !== 'heimfahrt') return a;
+    if (s.zustand !== 'hinfahrt' && s.zustand !== 'heimfahrt' && s.zustand !== 'wartet') return a;
     const siedler = s.zustand === 'hinfahrt' && s.auftrag?.art === 'siedeln' ? s.auftrag.siedler : 0;
     return a + s.mannschaft + siedler;
   }, 0);
@@ -256,6 +258,9 @@ function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
       neu.push({ zeit: s.bauFertig, art: 'schiffFertig', schiff: s.name });
     } else if (s.zustand === 'heimfahrt') {
       heimkehren(st, s, neu);
+    } else if (s.auftrag!.art === 'ueberfall' && s.auftrag!.selbst) {
+      s.zustand = 'wartet';
+      neu.push({ zeit: s.auftrag!.ankunft, art: 'bereit', schiff: s.name, ziel: s.auftrag!.ziel });
     } else if (s.auftrag!.art === 'ueberfall') {
       ueberfallen(d, st, s, neu);
     } else if (s.auftrag!.art === 'siedeln') {
@@ -301,19 +306,53 @@ function zurueckSchicken(s: Schiff): void {
   s.heimkehr = a.ankunft + a.dauer;
 }
 
+type Ausgang = { art: 'sieg' | 'knapp'; verluste: number } | { art: 'total' };
+
 function ueberfallen(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
   const a = s.auftrag!;
   const p = d.regeln.pluendern;
   const zeit = a.ankunft;
-  const beuteAnteil = aktuelleBeute(d, st, a.ziel, zeit);
-  const wache = aktuelleWachsamkeit(d, st, a.ziel, zeit);
   const abwehr = verteidigung(d, st, a.ziel, zeit);
   const kraft = s.mannschaft * (1 - p.zufallSpanne + 2 * p.zufallSpanne * wuerfeln(st));
   const verhaeltnis = abwehr > 0 ? kraft / abwehr : 99;
+  let ausgang: Ausgang;
+  if (verhaeltnis >= 1) ausgang = { art: 'sieg', verluste: Math.min(s.mannschaft, Math.round((s.mannschaft * 0.2) / verhaeltnis ** 1.5)) };
+  else if (verhaeltnis >= p.knappVerlorenAb) ausgang = { art: 'knapp', verluste: Math.min(s.mannschaft, Math.round(s.mannschaft * (0.35 + (1 - verhaeltnis) * 1.2))) };
+  else ausgang = { art: 'total' };
+  ueberfallAuswerten(d, st, s, neu, zeit, ausgang);
+}
 
+/** Ein Schiff, das am Ziel wartet: die Schlacht ist geschlagen (selbst geführt oder ausgerechnet). */
+export function schlachtBeenden(d: Daten, st: Spielstand, schiffId: number, sieg: boolean, ueberlebende: number): Meldung[] {
+  const s = st.schiffe.find((x) => x.id === schiffId);
+  if (!s || s.zustand !== 'wartet' || !s.auftrag) return [];
+  const neu: Meldung[] = [];
+  const verluste = Math.max(0, s.mannschaft - Math.max(0, Math.round(ueberlebende)));
+  const ausgang: Ausgang = ueberlebende < 1 ? { art: 'total' } : { art: sieg ? 'sieg' : 'knapp', verluste };
+  // Ab jetzt läuft die Heimfahrt
+  s.auftrag.ankunft = st.jetzt;
+  ueberfallAuswerten(d, st, s, neu, st.jetzt, ausgang);
+  st.meldungen.push(...neu);
+  return neu;
+}
+
+/** Ein wartendes Schiff fährt ohne Kampf heim. */
+export function ohneKampfHeim(st: Spielstand, schiffId: number): void {
+  const s = st.schiffe.find((x) => x.id === schiffId);
+  if (!s || s.zustand !== 'wartet' || !s.auftrag) return;
+  s.auftrag.ankunft = st.jetzt;
+  st.meldungen.push({ zeit: st.jetzt, art: 'abgebrochen', schiff: s.name, ziel: s.auftrag.ziel });
+  zurueckSchicken(s);
+}
+
+function ueberfallAuswerten(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[], zeit: number, ausgang: Ausgang): void {
+  const a = s.auftrag!;
+  const p = d.regeln.pluendern;
+  const beuteAnteil = aktuelleBeute(d, st, a.ziel, zeit);
+  const wache = aktuelleWachsamkeit(d, st, a.ziel, zeit);
   let genommen = 0;
-  if (verhaeltnis >= 1) {
-    const verluste = Math.min(s.mannschaft, Math.round((s.mannschaft * 0.2) / verhaeltnis ** 1.5));
+  if (ausgang.art === 'sieg') {
+    const verluste = ausgang.verluste;
     s.mannschaft -= verluste;
     const voll = ort(d, a.ziel).beute!;
     // Das Schiff fasst eine feste Menge. Zuerst Silber, dann Eisen, dann Nahrung.
@@ -335,8 +374,8 @@ function ueberfallen(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void 
     neu.push({ zeit, art: 'sieg', schiff: s.name, ziel: a.ziel, verluste, beute: { ...s.ladung }, waren: { ...waren } });
     st.ruhm += (ort(d, a.ziel).staerke ?? 1) * d.regeln.ruhm.proStaerkeBeiSieg + silber * d.regeln.ruhm.proSilberBeute;
     zurueckSchicken(s);
-  } else if (verhaeltnis >= p.knappVerlorenAb) {
-    const verluste = Math.min(s.mannschaft, Math.round(s.mannschaft * (0.35 + (1 - verhaeltnis) * 1.2)));
+  } else if (ausgang.art === 'knapp') {
+    const verluste = Math.min(s.mannschaft, ausgang.verluste);
     s.mannschaft -= verluste;
     st.ruhm = Math.max(0, st.ruhm + d.regeln.ruhm.knappVerloren);
     neu.push({ zeit, art: 'knapp', schiff: s.name, ziel: a.ziel, verluste, ueberlebende: s.mannschaft });
@@ -425,7 +464,7 @@ export function siedlerNahrung(d: Daten, siedler: number): number {
 
 export function losfahren(
   d: Daten, st: Spielstand, schiffId: number, zielId: string, absicht: Absicht, mannschaft: number, silber = 0, siedler = 0,
-  ware: { verkaufen?: Record<string, number>; kaufen?: string | null } = {},
+  ware: { verkaufen?: Record<string, number>; kaufen?: string | null; /** Schlacht selbst führen */ selbst?: boolean } = {},
 ): string | null {
   const s = st.schiffe.find((x) => x.id === schiffId);
   if (!s || s.zustand !== 'daheim') return 'fehler.schiffNichtDa';
@@ -453,7 +492,7 @@ export function losfahren(
     st.nahrung -= nahrung;
     s.auftrag = { art: 'siedeln', ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer, siedler };
   } else if (absicht !== 'handel') {
-    s.auftrag = { art: absicht, ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer };
+    s.auftrag = { art: absicht, ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer, ...(absicht === 'ueberfall' && ware.selbst ? { selbst: true } : {}) };
   } else {
     const grund = kannHandeln(d, st, zielId);
     if (grund) return grund;

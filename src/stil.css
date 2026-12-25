@@ -62,3 +62,16 @@ button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 .tafel td { padding: 2px 4px 2px 0; }
 .tafel.lager td:last-child { text-align: right; }
 #blatt button.daheim-vk, #blatt #ausruesten-schwert { margin-top: 4px; }
+.schiff-knoepfe { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.schiff-knoepfe button { flex: 1; }
+label.haken { display: flex; gap: 8px; align-items: center; }
+label.haken input { width: 22px; height: 22px; accent-color: var(--rot); }
+#schlacht { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: #2b2116; color: var(--papier); }
+#schlacht .s-oben { padding: 6px 10px; font-size: 14px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+#s-feld { flex: 1; min-height: 0; width: 100%; touch-action: none; }
+.s-hinweis { padding: 4px 10px; font-size: 13px; opacity: .85; min-height: 2.6em; }
+.s-befehle { display: flex; gap: 6px; padding: 0 8px 6px; }
+.s-befehle button { flex: 1; padding: 8px 4px; font-size: 14px; min-height: 42px; }
+.s-befehle button.an { background: var(--rot); color: #fff; }
+#s-ende { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: var(--papier); color: var(--tinte);
+  padding: 16px 22px; border-radius: 12px; border: 3px solid var(--rot); text-align: center; min-width: 260px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }

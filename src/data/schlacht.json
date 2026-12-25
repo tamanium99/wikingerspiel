@@ -1,0 +1,41 @@
+{
+  "hinweis": "Werte für die Schlacht. tempo in Feldeinheiten pro Sekunde, Feld 640 breit und 900 hoch.",
+  "feld": { "breite": 640, "hoehe": 900, "schiffsZone": 70 },
+  "takt": 0.1,
+  "arten": {
+    "schild": { "tempo": 36, "angriff": 0.8, "abwehr": 1.4, "mut": 1.0 },
+    "axt": { "tempo": 44, "angriff": 1.6, "abwehr": 0.9, "mut": 1.0 },
+    "bogen": { "tempo": 42, "angriff": 0.5, "abwehr": 0.7, "mut": 0.8, "reichweite": 170, "fern": 0.7 },
+    "bauer": { "tempo": 40, "angriff": 0.5, "abwehr": 0.6, "mut": 0.45 },
+    "wache": { "tempo": 38, "angriff": 0.9, "abwehr": 1.1, "mut": 0.8 },
+    "speer": { "tempo": 36, "angriff": 1.0, "abwehr": 1.3, "mut": 0.9 },
+    "schuetze": { "tempo": 40, "angriff": 0.5, "abwehr": 0.7, "mut": 0.7, "reichweite": 160, "fern": 0.6 },
+    "reiter": { "tempo": 85, "angriff": 1.5, "abwehr": 1.0, "mut": 1.0, "ansturm": 1.8 }
+  },
+  "kampf": {
+    "nahSchaden": 0.004,
+    "fernSchaden": 0.0022,
+    "flanke": 1.6,
+    "ruecken": 2.2,
+    "schildwallFront": 2.0,
+    "schildwallFern": 0.3,
+    "schildwallTempo": 0.35,
+    "mutVerlustProTotem": 1.0,
+    "mutStressProSekunde": 0.004,
+    "mutErholungProSekunde": 0.02,
+    "fliehenUnter": 0.2,
+    "sammelnAb": 0.5,
+    "fliehendeSchaden": 2.0
+  },
+  "gelaende": {
+    "huegelAbwehr": 1.3,
+    "huegelReichweite": 1.3,
+    "waldTempo": 0.6,
+    "waldFernschutz": 0.5,
+    "flussTempo": 0.25,
+    "furtTempo": 0.6,
+    "furtAbwehr": 0.7,
+    "mauerTempo": 0.35,
+    "mauerAbwehr": 1.5
+  }
+}

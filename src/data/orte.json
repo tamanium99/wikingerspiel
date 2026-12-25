@@ -32,7 +32,8 @@
         "wein": 1.3,
         "speckstein": 1.4,
         "pelze": 1.2
-      }
+      },
+      "kampf": "stadt"
     },
     {
       "id": "haithabu",
@@ -57,7 +58,8 @@
         "speckstein": 1.3,
         "pelze": 1.2,
         "walrossbein": 1.3
-      }
+      },
+      "kampf": "stadt"
     },
     {
       "id": "reric",
@@ -80,7 +82,8 @@
         "bernstein": 0.8,
         "honig": 0.8,
         "wein": 1.3
-      }
+      },
+      "kampf": "dorf"
     },
     {
       "id": "lindisfarne",
@@ -100,7 +103,8 @@
       "bekannt": "bekannt.silber",
       "beuteWaren": {
         "wein": 40
-      }
+      },
+      "kampf": "kloster"
     },
     {
       "id": "jarrow",
@@ -117,7 +121,8 @@
         "nahrung": 60,
         "eisen": 5
       },
-      "bekannt": "bekannt.silber"
+      "bekannt": "bekannt.silber",
+      "kampf": "kloster"
     },
     {
       "id": "hamburg",
@@ -143,7 +148,9 @@
       },
       "beuteWaren": {
         "salz": 80
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "dorestad",
@@ -173,7 +180,9 @@
       "beuteWaren": {
         "tuch": 150,
         "wein": 120
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "kaupang",
@@ -230,7 +239,8 @@
       "bekannt": "bekannt.silber",
       "beuteWaren": {
         "wein": 30
-      }
+      },
+      "kampf": "kloster"
     },
     {
       "id": "lambay",
@@ -247,7 +257,8 @@
         "nahrung": 60,
         "eisen": 5
       },
-      "bekannt": "bekannt.kleininsel"
+      "bekannt": "bekannt.kleininsel",
+      "kampf": "kloster"
     },
     {
       "id": "york",
@@ -273,7 +284,9 @@
       },
       "beuteWaren": {
         "tuch": 100
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "london",
@@ -301,7 +314,9 @@
       "beuteWaren": {
         "tuch": 120,
         "wein": 60
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "winchester",
@@ -322,7 +337,9 @@
       "schild": "links",
       "beuteWaren": {
         "tuch": 80
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "rouen",
@@ -348,7 +365,9 @@
       },
       "beuteWaren": {
         "wein": 200
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "nantes",
@@ -375,7 +394,9 @@
       "beuteWaren": {
         "salz": 200,
         "wein": 80
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "paris",
@@ -396,7 +417,9 @@
       "beuteWaren": {
         "wein": 200,
         "tuch": 100
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "aachen",
@@ -417,7 +440,9 @@
       "beuteWaren": {
         "wein": 120,
         "schwerter": 20
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "grobina",
@@ -444,7 +469,8 @@
       },
       "beuteWaren": {
         "bernstein": 60
-      }
+      },
+      "kampf": "dorf"
     },
     {
       "id": "altladoga",
@@ -472,7 +498,9 @@
       },
       "beuteWaren": {
         "pelze": 100
-      }
+      },
+      "kampf": "dorf",
+      "fluss": true
     },
     {
       "id": "holmgard",
@@ -500,7 +528,9 @@
       },
       "beuteWaren": {
         "pelze": 120
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "kiew",
@@ -529,7 +559,9 @@
       "beuteWaren": {
         "pelze": 150,
         "honig": 100
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "rom",
@@ -549,7 +581,9 @@
       "bekannt": "bekannt.rom",
       "beuteWaren": {
         "wein": 200
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "dublin",
@@ -606,7 +640,8 @@
         "nahrung": 120,
         "eisen": 10
       },
-      "bekannt": "bekannt.portland"
+      "bekannt": "bekannt.portland",
+      "kampf": "dorf"
     },
     {
       "id": "sheppey",
@@ -623,7 +658,8 @@
         "nahrung": 60,
         "eisen": 0
       },
-      "bekannt": "bekannt.silber"
+      "bekannt": "bekannt.silber",
+      "kampf": "kloster"
     },
     {
       "id": "canterbury",
@@ -643,7 +679,8 @@
       "bekannt": "bekannt.canterbury",
       "beuteWaren": {
         "tuch": 80
-      }
+      },
+      "kampf": "stadt"
     },
     {
       "id": "quentovic",
@@ -671,7 +708,8 @@
       "beuteWaren": {
         "wein": 100,
         "tuch": 60
-      }
+      },
+      "kampf": "franken"
     },
     {
       "id": "domburg",
@@ -694,7 +732,8 @@
         "tuch": 0.7,
         "wein": 0.8,
         "pelze": 1.3
-      }
+      },
+      "kampf": "franken"
     },
     {
       "id": "utrecht",
@@ -718,7 +757,9 @@
         "wein": 0.75,
         "pelze": 1.3,
         "walrossbein": 1.3
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "nimwegen",
@@ -735,7 +776,9 @@
         "nahrung": 250,
         "eisen": 100
       },
-      "bekannt": "bekannt.nimwegen"
+      "bekannt": "bekannt.nimwegen",
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "koeln",
@@ -763,7 +806,9 @@
       "beuteWaren": {
         "wein": 200,
         "schwerter": 15
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "trier",
@@ -783,7 +828,9 @@
       "bekannt": "bekannt.trier",
       "beuteWaren": {
         "wein": 150
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "tours",
@@ -803,7 +850,9 @@
       "bekannt": "bekannt.tours",
       "beuteWaren": {
         "wein": 80
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "noirmoutier",
@@ -823,7 +872,8 @@
       "bekannt": "bekannt.noirmoutier",
       "beuteWaren": {
         "salz": 150
-      }
+      },
+      "kampf": "kloster"
     },
     {
       "id": "bordeaux",
@@ -849,7 +899,9 @@
       },
       "beuteWaren": {
         "wein": 250
-      }
+      },
+      "kampf": "franken",
+      "fluss": true
     },
     {
       "id": "lissabon",
@@ -872,7 +924,8 @@
         "salz": 0.6,
         "pelze": 1.6,
         "bernstein": 1.6
-      }
+      },
+      "kampf": "stadt"
     },
     {
       "id": "sevilla",
@@ -900,7 +953,9 @@
       },
       "beuteWaren": {
         "honig": 100
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "luni",
@@ -920,7 +975,8 @@
       "bekannt": "bekannt.luni",
       "beuteWaren": {
         "wein": 60
-      }
+      },
+      "kampf": "dorf"
     },
     {
       "id": "pisa",
@@ -947,7 +1003,9 @@
       },
       "beuteWaren": {
         "wein": 100
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "armagh",
@@ -964,7 +1022,9 @@
         "nahrung": 150,
         "eisen": 10
       },
-      "bekannt": "bekannt.armagh"
+      "bekannt": "bekannt.armagh",
+      "kampf": "kloster",
+      "fluss": true
     },
     {
       "id": "clonmacnoise",
@@ -981,7 +1041,9 @@
         "nahrung": 100,
         "eisen": 5
       },
-      "bekannt": "bekannt.clonmacnoise"
+      "bekannt": "bekannt.clonmacnoise",
+      "kampf": "kloster",
+      "fluss": true
     },
     {
       "id": "wolin",
@@ -1009,7 +1071,8 @@
       "beuteWaren": {
         "bernstein": 50,
         "honig": 60
-      }
+      },
+      "kampf": "stadt"
     },
     {
       "id": "truso",
@@ -1037,7 +1100,8 @@
       },
       "beuteWaren": {
         "bernstein": 80
-      }
+      },
+      "kampf": "dorf"
     },
     {
       "id": "gotland",
@@ -1064,7 +1128,8 @@
       },
       "beuteWaren": {
         "pelze": 60
-      }
+      },
+      "kampf": "stadt"
     },
     {
       "id": "gnjosdowo",
@@ -1092,7 +1157,9 @@
       "beuteWaren": {
         "pelze": 60,
         "honig": 60
-      }
+      },
+      "kampf": "stadt",
+      "fluss": true
     },
     {
       "id": "orkney",
