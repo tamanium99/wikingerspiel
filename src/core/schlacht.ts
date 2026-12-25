@@ -402,3 +402,33 @@ export function ueberlebende(s: SchlachtStand): number {
 export function staerke(s: SchlachtStand, seite: Seite): number {
   return Math.round(s.trupps.filter((t) => t.seite === seite && t.zustand !== 'tot').reduce((a, t) => a + t.mann, 0));
 }
+
+// ---------- Aufstellphase ----------
+
+/** Der Bereich, in dem wir vor dem Kampf unsere Trupps hinstellen dürfen. */
+export function aufstellBereich(): { x0: number; x1: number; y0: number; y1: number } {
+  const A = werte.aufstellung;
+  return { x0: A.rand, x1: F.breite - A.rand, y0: F.hoehe * A.obenAnteil, y1: F.hoehe - F.schiffsZone - A.rand };
+}
+
+/** Stellt einen unserer Trupps vor Beginn um. Nur solange die Zeit noch nicht läuft. */
+export function aufstellen(s: SchlachtStand, truppId: number, x: number, y: number): boolean {
+  if (s.zeit > 0 || s.ende) return false;
+  const t = s.trupps.find((o) => o.id === truppId && o.seite === 'wir' && o.zustand === 'kaempft');
+  if (!t) return false;
+  const b = aufstellBereich();
+  t.x = Math.max(b.x0, Math.min(b.x1, x));
+  t.y = Math.max(b.y0, Math.min(b.y1, y));
+  // die anderen eigenen Trupps sanft beiseiteschieben
+  for (let runde = 0; runde < 4; runde++) {
+    for (const o of s.trupps) {
+      if (o === t || o.seite !== 'wir' || o.zustand !== 'kaempft') continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y), min = radius(o) + radius(t);
+      if (d >= min) continue;
+      const nx = d > 0.01 ? (o.x - t.x) / d : 1, ny = d > 0.01 ? (o.y - t.y) / d : 0;
+      o.x = Math.max(b.x0, Math.min(b.x1, t.x + nx * min));
+      o.y = Math.max(b.y0, Math.min(b.y1, t.y + ny * min));
+    }
+  }
+  return true;
+}

@@ -3,5 +3,9 @@
   "rivalen": true,
   "saga": true,
   "laender": true,
-  "warnung": true
+  "warnung": true,
+  "aufstellung": true,
+  "schlachtKlang": true,
+  "schlachtEffekte": true,
+  "schlachtKamera": true
 }

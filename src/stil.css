@@ -79,3 +79,102 @@ label.haken input { width: 22px; height: 22px; accent-color: var(--rot); }
 .volk { border-top: 1px solid rgba(0,0,0,0.15); padding: 6px 0 10px; }
 .volk h3 { margin: 4px 0; }
 .saga { margin: 4px 0 8px; padding-left: 20px; } .saga li { margin: 3px 0; }
+
+/* ---------- Schlacht (neu): Raster, Leiste, Aufstellung, Endfenster ---------- */
+#schlacht { display: grid; grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "oben" "feld" "seite";
+  background: radial-gradient(ellipse at center, #3a2c1c 0%, #1f170e 100%); user-select: none; -webkit-user-select: none; }
+#schlacht .s-oben { grid-area: oben; align-items: center; padding: 6px 10px; gap: 6px 10px; flex-wrap: nowrap; }
+#schlacht .s-titel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 40%; }
+#schlacht #s-stand { font-size: 12px; opacity: .9; white-space: nowrap; }
+#schlacht .s-waage { flex: 1; min-width: 50px; height: 10px; display: flex; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,240,200,.45); background: #222; }
+#schlacht .s-waage i { display: block; height: 100%; transition: width .4s; }
+#schlacht .s-w-wir { background: linear-gradient(#d0402f, #8c1c13); }
+#schlacht .s-w-feind { background: linear-gradient(#4f78b0, #243f69); }
+#schlacht .s-ton { min-height: 32px; padding: 4px 10px; font-size: 13px; white-space: nowrap; background: rgba(255,250,240,.12); color: var(--papier); border-color: rgba(255,240,200,.4); }
+#schlacht .s-ton.aus { opacity: .6; }
+#schlacht .s-rahmen { grid-area: feld; position: relative; min-height: 0; }
+#schlacht #s-feld { position: absolute; inset: 0; width: 100%; height: 100%; }
+#schlacht .s-seite { grid-area: seite; display: flex; flex-direction: column; gap: 4px; padding: 4px 0 calc(4px + env(safe-area-inset-bottom)); min-width: 0; }
+#schlacht .s-hinweis { min-height: 2.5em; font-size: 12.5px; padding: 2px 10px; line-height: 1.25; }
+#schlacht .s-befehle { padding: 0 8px; gap: 6px; }
+#schlacht .s-befehle button { min-height: 46px; font-size: 14px; line-height: 1.15; border-radius: 9px; }
+#schlacht .s-befehle button.an { background: var(--rot); color: #fff; border-color: #e0b33a; box-shadow: inset 0 0 0 1px #e0b33a; }
+#schlacht .s-auf { display: none; }
+#schlacht.aufstellung .s-auf { display: flex; }
+#schlacht.aufstellung .s-kampf { display: none; }
+#schlacht #s-angriff { flex: 2; font-size: 19px; letter-spacing: .5px; background: linear-gradient(#b3261e, #7a140d); border-color: #e0b33a; animation: s-pochen 1.4s ease-in-out infinite; }
+@keyframes s-pochen { 50% { transform: scale(1.03); box-shadow: 0 0 14px rgba(224,179,58,.55); } }
+/* Leiste mit den eigenen Trupps */
+#schlacht .s-leiste { display: flex; gap: 6px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+#schlacht .s-leiste::-webkit-scrollbar { display: none; }
+#schlacht .s-chip { position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 3px 8px 8px 3px;
+  background: rgba(255,250,240,.1); color: var(--papier); border: 1px solid rgba(255,240,200,.35); border-radius: 10px; font-size: 13px; text-align: left; }
+#schlacht .s-chip img { width: 34px; height: 34px; }
+#schlacht .s-chip-text { display: flex; flex-direction: column; line-height: 1.1; }
+#schlacht .s-chip-text b { font-size: 16px; }
+#schlacht .s-chip-art { font-size: 11px; opacity: .85; }
+#schlacht .s-chip small { font-size: 10px; color: #ffd24a; }
+#schlacht .s-chip.gewaehlt { border-color: #ffd24a; box-shadow: 0 0 0 2px #ffd24a inset; background: rgba(255,210,74,.18); }
+#schlacht .s-chip.flieht { border-color: #fff; animation: s-blinken .6s steps(2) infinite; }
+#schlacht .s-chip.tot, #schlacht .s-chip.gerettet { opacity: .45; }
+#schlacht .s-chip kbd { display: none; position: absolute; top: 2px; right: 4px; font: 10px Georgia, serif; opacity: .6; }
+#schlacht .s-mut { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; background: rgba(0,0,0,.5); border-radius: 2px; overflow: hidden; }
+#schlacht .s-mut i { display: block; height: 100%; }
+@keyframes s-blinken { 50% { background: rgba(255,255,255,.25); } }
+/* großer Schriftzug über dem Feld */
+#schlacht .s-gross { position: absolute; left: 0; right: 0; top: 38%; text-align: center; pointer-events: none; opacity: 0;
+  font: 700 clamp(38px, 11vw, 76px) Georgia, serif; color: #fff3cf; letter-spacing: 2px;
+  text-shadow: 0 3px 0 #5a1a10, 0 0 24px rgba(0,0,0,.8), 0 0 4px #000; }
+#schlacht .s-gross.niederlage { color: #e4e0d6; text-shadow: 0 3px 0 #1d2a40, 0 0 24px rgba(0,0,0,.8); }
+#schlacht .s-gross.zeigen { animation: s-gross 1.6s ease-out forwards; }
+@keyframes s-gross { 0% { opacity: 0; transform: scale(1.8); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(.96); } }
+/* Endfenster */
+#schlacht #s-ende { position: absolute; inset: 0; left: 0; top: 0; transform: none; min-width: 0; padding: 12px; border: 0; border-radius: 0; box-shadow: none;
+  background: rgba(15,10,5,.62); display: flex; align-items: center; justify-content: center; z-index: 5; animation: s-auf .35s ease-out; }
+#schlacht #s-ende[hidden] { display: none; }
+@keyframes s-auf { from { opacity: 0; } }
+#schlacht .s-ende-karte { background: var(--papier); color: var(--tinte); border-radius: 14px; border: 3px solid #e0b33a; width: min(440px, 100%);
+  box-shadow: 0 12px 40px rgba(0,0,0,.6); overflow: hidden; text-align: center; padding-bottom: 14px; animation: s-karte .45s cubic-bezier(.2,1.4,.4,1); }
+@keyframes s-karte { from { transform: translateY(30px) scale(.9); opacity: 0; } }
+#schlacht .s-ende-band { font: 700 34px Georgia, serif; color: #fff3cf; padding: 12px 8px 10px; background: linear-gradient(#b3261e, #6e130c); text-shadow: 0 2px 0 #3b0a05; letter-spacing: 1px; }
+#schlacht .niederlage .s-ende-band { background: linear-gradient(#4a5568, #262f3d); }
+#schlacht .s-ende-satz { margin: 10px 14px 6px; font-style: italic; }
+#schlacht .s-ende-tafel { width: calc(100% - 24px); margin: 6px 12px; border-collapse: collapse; font-size: 14px; }
+#schlacht .s-ende-tafel th, #schlacht .s-ende-tafel td { padding: 6px 4px; border-bottom: 1px solid rgba(59,42,26,.18); }
+#schlacht .s-ende-tafel tr:first-child th { font-size: 11px; font-weight: 600; opacity: .75; }
+#schlacht .s-ende-tafel tr th:first-child { text-align: left; }
+#schlacht .s-ende-tafel tr.wir th { color: #8c1c13; }
+#schlacht .s-ende-tafel tr.feind th { color: #2b4c7e; }
+#schlacht .s-ende-tafel td.tot { color: #8c1c13; font-weight: 700; }
+#schlacht .s-ende-klein { font-size: 12.5px; opacity: .8; margin: 8px 14px 12px; }
+#schlacht .s-ende-karte button { min-width: 60%; min-height: 48px; font-size: 16px; }
+/* Schmaler Bildschirm (Handy): Kopfzeile in zwei Reihen, Leiste teilt sich die Breite */
+#schlacht { grid-template-columns: minmax(0, 1fr); }
+#schlacht .s-oben { flex-wrap: wrap; row-gap: 4px; }
+#schlacht .s-titel { max-width: 45%; flex: 0 1 auto; }
+#schlacht .s-waage { order: 5; flex: 1 0 100%; height: 8px; }
+#schlacht .s-leiste .s-chip { flex: 1 1 0; min-width: 76px; }
+#schlacht .s-chip-text { min-width: 0; overflow: hidden; }
+#schlacht .s-chip-art, #schlacht .s-chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#schlacht .s-chip img { width: 30px; height: 30px; flex: 0 0 auto; }
+#schlacht .s-befehle button { min-width: 0; }
+/* Breiter Bildschirm: Feld links, Bedienung rechts */
+@media (min-width: 820px) and (min-aspect-ratio: 1/1) {
+  #schlacht { grid-template-columns: minmax(0, 1fr) 330px; grid-template-areas: "oben oben" "feld seite"; grid-template-rows: auto minmax(0, 1fr); }
+  #schlacht .s-oben { font-size: 16px; padding: 8px 14px; }
+  #schlacht #s-stand { font-size: 14px; }
+  #schlacht .s-oben { flex-wrap: nowrap; }
+  #schlacht .s-waage { order: 0; flex: 1 1 auto; height: 14px; max-width: 420px; }
+  #schlacht .s-leiste .s-chip { flex: 0 0 auto; }
+  #schlacht .s-chip img { width: 34px; height: 34px; }
+  #schlacht .s-seite { padding: 10px 12px 12px 0; gap: 10px; overflow-y: auto; }
+  #schlacht .s-leiste { flex-direction: column; overflow: visible; padding: 0; }
+  #schlacht .s-chip { min-height: 54px; padding-right: 26px; }
+  #schlacht .s-chip-text { flex-direction: row; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  #schlacht .s-chip-art { font-size: 14px; }
+  #schlacht .s-chip small { font-size: 12px; }
+  #schlacht .s-chip kbd { display: block; }
+  #schlacht .s-hinweis { font-size: 14px; padding: 6px 2px; order: -1; background: rgba(255,250,240,.06); border-radius: 8px; padding: 8px 10px; }
+  #schlacht .s-befehle { padding: 0; flex-wrap: wrap; }
+  #schlacht .s-befehle button { flex: 1 1 45%; }
+}
