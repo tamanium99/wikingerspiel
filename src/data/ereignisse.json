@@ -1,6 +1,6 @@
 {
   "_hinweis": "Ereignisse mit Entscheidungen. Ein Ereignis streichen: aus der Liste löschen. gewicht = wie oft es vorkommt. bedingung = Mindestwerte (siege, klostersiege, fahrten, ruhm, silber, nahrung, leute, krieger) oder nahrungUnter (Höchstwert) oder schiffAufSee / platzFuerSchiff / ziel (reich, koenig). kosten werden bezahlt und müssen da sein. folgen: silber, nahrung, eisen, leute, krieger, ruhm, waren, anteil (Teil vom Vorrat, z. B. -0.1 = ein Zehntel weg), silberZiel (Teil der Beute des Ziels), schiff, sturmStunden, ladungVerlust, mannschaftVerlust, kriegerZuLeute, zielVerraten, zielWache, friedenTage. wurf = Glück mit chance, sonst schlecht. standard = was das Spiel nach Ablauf der Frist nimmt. Zahlen wachsen mit der Zahl der Fahrten (stufe), außer bei stufe: false.",
-  "ersteNachStunden": 2,
+  "ersteNachStunden": 0.5,
   "erstes": "skalde",
   "abstandStundenMin": 24,
   "abstandStundenMax": 48,

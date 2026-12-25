@@ -15,12 +15,13 @@ import warenDaten from '../src/data/waren.json';
 import { zahlChance } from '../src/core/schutzgeld';
 import { artWerte, befestigen, befestigungKosten, gefolgeAnwerben, gefolgeMoeglich, platzFuerMann } from '../src/core/ausbau';
 import { an } from '../src/core/schalter';
-import { eisenVerkaufen, ersetzbar, nahrungProStunde, sichereGarnison } from '../src/core/regeln';
+import { beherrschteLaender, eisenVerkaufen, ersetzbar, LAENDER, nahrungProStunde, sichereGarnison } from '../src/core/regeln';
 
 const START = Date.UTC(2026, 11, 26, 8, 0);
 const STD = 3_600_000, TAG = 24 * STD;
 
-type Spielweise = 'gemischt' | 'raub' | 'handel';
+/** reich: wie gemischt, aber zielt auf das große Ziel (mehr Orte, ganze Länder) */
+type Spielweise = 'gemischt' | 'raub' | 'handel' | 'reich';
 
 export interface Kennzahlen {
   volk: string; weise: Spielweise; seed: number;
@@ -28,6 +29,8 @@ export interface Kennzahlen {
   siege: number; knapp: number; verloren: number; schiffeVerloren: number; handel: number; handelErloes: number; schutzgeld: number;
   besitz: number; siedlungen: number; titel: number; saga: number; ruhm: number; ereignisse: number; anfuehrer: number;
   tagErsterBesitz: number | null; tagErsterTitel: number | null;
+  /** Tag, an dem jeder Titel erreicht wurde (Index = Rang), und Tag des großen Ziels */
+  tagTitel: number[]; tagReichsieg: number | null; laender: number;
   /** Woher das Silber kam */
   ausBeute: number; ausWaren: number; ausSchutzgeld: number; ausSaga: number; ausHandel: number;
   tag7: { silber: number; volk: number; schiffe: number; ruhm: number } | null;
@@ -83,6 +86,13 @@ function besterVerkauf(d: Daten, st: Spielstand, ware: string): { id: string; pr
 }
 
 function spielzug(d: Daten, st: Spielstand, weise: Spielweise, z: Kennzahlen): void {
+  const mischt = weise === 'gemischt' || weise === 'reich';
+  const landOrte = new Set(LAENDER.flatMap((l) => l.orte));
+  // Für das große Ziel: das Land, dem am wenigsten fehlt (nach Verteidigung der fehlenden Städte)
+  const fokus = weise !== 'reich' ? undefined : LAENDER
+    .filter((l) => l.orte.every((id) => d.wege[`${d.heimat}>${id}`]) && l.orte.some((id) => !st.besitz[id]))
+    .map((l) => ({ l, rest: l.orte.filter((id) => !st.besitz[id]).reduce((a, id) => a + verteidigung(d, st, id) * fahrtDauer(d, st, id) / STD, 0) }))
+    .sort((a, b) => a.rest - b.rest)[0]?.l;
   // 1. Ereignis: erste Möglichkeit, die geht
   const e = offeneEntscheidung(st);
   if (e) {
@@ -193,11 +203,12 @@ function spielzug(d: Daten, st: Spielstand, weise: Spielweise, z: Kennzahlen): v
     };
     if (weise === 'handel') { handelZiel(); continue; }
     if (d.volk.eigenesEisen < 50 && st.eisen < 40 && st.leute > 30 && st.silber > 200 && handelZiel()) continue;
-    if (weise === 'gemischt' && lagerBelegt(st.lager) > 200 && handelZiel()) continue;
+    if (mischt && lagerBelegt(st.lager) > 200 && handelZiel()) continue;
     // Schwache Garnison verstärken
-    if (weise === 'gemischt' && an('garnisonSicher')) {
+    if (mischt && an('garnisonSicher')) {
       const schwach = Object.entries(st.besitz).find(([id, b]) => b.garnison < sichereGarnison(d, st, id) * 0.9);
-      const mann = Math.min(Math.floor(st.krieger), platzFuerMann(d, st, [s.id]));
+      const mann = Math.min(Math.floor(st.krieger), platzFuerMann(d, st, [s.id]),
+        weise === 'reich' && schwach ? Math.max(20, Math.ceil(sichereGarnison(d, st, schwach[0]) * 1.1 - schwach[1].garnison)) : Infinity);
       if (schwach && mann >= 20 && !losfahren(d, st, s.id, schwach[0], 'verstaerken', mann)) continue;
     }
 
@@ -217,18 +228,19 @@ function spielzug(d: Daten, st: Spielstand, weise: Spielweise, z: Kennzahlen): v
       const wert = beuteWert(d, st, o.id, d.regeln.schiff.ladung * (1 + flotte.length)) / (2 * h + 1);
       const garn = garnisonFuer(d, st, o.id);
       const kosten = d.regeln.staedte.kostenSilberProStaerke * (o.staerke ?? 1);
-      const erobern = weise === 'gemischt' && abs.includes('erobern') && Object.keys(st.besitz).length < 4 && (o.staerke ?? 1) >= 2
+      const reichZiel = weise === 'reich' && landOrte.has(o.id);
+      const erobern = mischt && abs.includes('erobern') && Object.keys(st.besitz).length < (weise === 'reich' ? 16 : 4) && (weise === 'reich' ? reichZiel : (o.staerke ?? 1) >= 2)
         && mann - garn >= 15 && kraft - garn >= v * 1.5 && st.silber >= kosten + 150;
-      const w = wert * (erobern ? 3 : 1);
+      const w = wert * (erobern ? (fokus?.orte.includes(o.id) ? 30 : reichZiel ? 6 : 3) : 1);
       if (!best || w > best.wert) best = { id: o.id, wert: w, erobern };
     }
     // Schutzgeld, wenn es sicher klappt und mehr bringt
-    if (weise === 'gemischt' && best && !best.erobern) {
+    if (mischt && best && !best.erobern) {
       const sg = d.orte.find((o) => o.art === 'ort' && d.wege[`${d.heimat}>${o.id}`] && absichtenFuer(d, o.id, st).includes('schutzgeld')
         && zahlChance(d, st, o.id, mann) >= 0.95 && (o.beute?.silber ?? 0) * aktuelleBeute(d, st, o.id) * 0.5 > best!.wert * 4);
       if (sg && !losfahren(d, st, s.id, sg.id, 'schutzgeld', mann, 0, 0, { begleiter: flotte, anfuehrer: frei })) continue;
     }
-    if (!best) { if (weise === 'gemischt') handelZiel(); continue; }
+    if (!best) { if (mischt) handelZiel(); continue; }
     const garnison = best.erobern ? garnisonFuer(d, st, best.id) : undefined;
     const r = losfahren(d, st, s.id, best.id, best.erobern ? 'erobern' : 'ueberfall', mann, 0, 0, { begleiter: flotte, garnison, anfuehrer: frei });
     if (r) throw new Error(`losfahren ${best.id}: ${r}`);
@@ -238,6 +250,12 @@ function spielzug(d: Daten, st: Spielstand, weise: Spielweise, z: Kennzahlen): v
   // Wird das Essen knapp, liefert der erste Ort Nahrung
   const erster = Object.values(st.besitz)[0];
   if (erster && st.nahrung < 400 && nahrungProStunde(d, st) < 0) erster.schwerpunkt = 'landwirtschaft';
+  // Großes Reich: so viele Orte auf Landwirtschaft, bis das Essen deutlich reicht (die Leute sollen wachsen)
+  if (weise === 'reich') for (const b of Object.values(st.besitz)) {
+    if (st.nahrung > 1200 && nahrungProStunde(d, st) > 0) break;
+    if (nahrungProStunde(d, st) > 10) break;
+    b.schwerpunkt = 'landwirtschaft';
+  }
 }
 
 /** Garnison beim Einnehmen: mit neuer Regel die empfohlene Zahl, sonst wie früher knapp über dem Mindestmaß */
@@ -255,7 +273,7 @@ export function durchspielen(volk: string, seed: number, weise: Spielweise, blic
   const z: Kennzahlen = {
     volk, weise, seed, silber: 0, silberVerdient: 0, leute: 0, krieger: 0, volkGesamt: 0, schiffe: 0, eisen: 0, nahrung: 0,
     siege: 0, knapp: 0, verloren: 0, schiffeVerloren: 0, handel: 0, handelErloes: 0, schutzgeld: 0, besitz: 0, siedlungen: 0, titel: 0,
-    saga: 0, ruhm: 0, ereignisse: 0, anfuehrer: 0, tagErsterBesitz: null, tagErsterTitel: null, ausBeute: 0, ausWaren: 0, ausSchutzgeld: 0, ausSaga: 0, ausHandel: 0, tag7: null, blicke: blicke.length,
+    saga: 0, ruhm: 0, ereignisse: 0, anfuehrer: 0, tagErsterBesitz: null, tagErsterTitel: null, tagTitel: [0], tagReichsieg: null, laender: 0, ausBeute: 0, ausWaren: 0, ausSchutzgeld: 0, ausSaga: 0, ausHandel: 0, tag7: null, blicke: blicke.length,
     gehalten: 0, ortVerloren: 0, tag400: null, fuerSchiffe: 0, fuerWall: 0, fuerGefolge: 0, ausEisen: 0, knorr: 0, drache: 0, waelle: 0, gefolge: 0,
   };
   let vorher = vermoegen(st);
@@ -276,6 +294,8 @@ export function durchspielen(volk: string, seed: number, weise: Spielweise, blic
       if (m.art === 'angriff') { if (m.ausgang === 'gehalten' || m.ausgang === 'zurueckgeschlagen') z.gehalten++; else z.ortVerloren++; }
       if (m.art === 'eingenommen' && z.tagErsterBesitz === null) z.tagErsterBesitz = Math.round((m.zeit - START) / TAG * 10) / 10;
       if (m.art === 'titel' && z.tagErsterTitel === null) z.tagErsterTitel = Math.round((m.zeit - START) / TAG * 10) / 10;
+      if (m.art === 'titel') z.tagTitel[m.rang] ??= Math.round((m.zeit - START) / TAG * 10) / 10;
+      if (m.art === 'reichsieg') z.tagReichsieg = Math.round((m.zeit - START) / TAG * 10) / 10;
     }
     for (const k of ['silber', 'leute', 'krieger', 'nahrung', 'eisen', 'ruhm'] as const) {
       if (!Number.isFinite(st[k]) || st[k] < -1e-6) throw new Error(`${volk} Tag ${(t - START) / TAG}: ${k} = ${st[k]}`);
@@ -289,6 +309,7 @@ export function durchspielen(volk: string, seed: number, weise: Spielweise, blic
   z.silber = Math.round(st.silber); z.leute = Math.round(st.leute); z.krieger = Math.round(st.krieger);
   z.volkGesamt = Math.round(bevoelkerung(st) + Object.values(st.siedlungen).reduce((a, s) => a + s.leute, 0));
   z.schiffe = st.schiffe.length; z.eisen = Math.round(st.eisen); z.nahrung = Math.round(st.nahrung);
+  z.laender = beherrschteLaender(st).length;
   z.besitz = Object.keys(st.besitz).length; z.siedlungen = Object.keys(st.siedlungen).length;
   z.titel = rang(st); z.saga = st.saga!.erledigt.length; z.ruhm = Math.round(st.ruhm); z.anfuehrer = st.anfuehrer?.liste.length ?? 0;
   z.silberVerdient = Math.round(z.silberVerdient);
@@ -341,6 +362,14 @@ describe('Durchspielen: 30 Tage je Volk', () => {
       }
     });
   }
+  it('das große Ziel (König über das Meer) ist mit guter Spielweise in etwa 3 bis 7 Wochen erreichbar', () => {
+    if (!an('reichsziel') || !an('titel')) return;
+    for (const v of VOELKER) {
+      const tage = [1, 2].map((seed) => durchspielen(v.id, seed, 'reich', [...BLICKE_WENIG], 50).z.tagReichsieg);
+      expect(tage.some((x) => x !== null)).toBe(true);
+      for (const x of tage) if (x !== null) expect(x).toBeGreaterThan(14);
+    }
+  });
   afterAll(() => {
     console.table(alle.map((z) => ({
       volk: z.volk.slice(0, 4), weise: z.weise.slice(0, 4), bl: z.blicke, seed: z.seed, t7silber: z.tag7?.silber, silber: z.silber, verdient: z.silberVerdient,

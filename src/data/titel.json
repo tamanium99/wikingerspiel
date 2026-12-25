@@ -1,11 +1,13 @@
 {
   "_hinweis": "Titel als Langzeitziel. Volk = alle Leute zu Hause, unterwegs, in Garnisonen und Siedlungen. Besitz = eingenommene Orte und Siedlungen. Nach dem letzten Titel geht es endlos weiter (weiter: so viel mehr je Stufe, Lohn in Silber).",
+  "_ziel": "Wer diesen Titel erreicht, hat das Spiel gewonnen (Schalter reichsziel). Danach geht es mit weiteren Ehren endlos weiter.",
+  "ziel": "meerkoenig",
   "titel": [
     { "id": "haeuptling", "ruhm": 0, "volk": 0, "besitz": 0, "laender": 0, "schiffe": 0, "anfuehrer": 0, "silber": 0 },
     { "id": "herse", "ruhm": 20, "volk": 120, "besitz": 1, "laender": 0, "schiffe": 0, "anfuehrer": 1, "silber": 200 },
     { "id": "jarl", "ruhm": 50, "volk": 250, "besitz": 3, "laender": 0, "schiffe": 1, "anfuehrer": 0, "silber": 500 },
     { "id": "koenig", "ruhm": 100, "volk": 450, "besitz": 6, "laender": 1, "schiffe": 1, "anfuehrer": 1, "silber": 1000 },
-    { "id": "meerkoenig", "ruhm": 180, "volk": 700, "besitz": 10, "laender": 3, "schiffe": 1, "anfuehrer": 1, "silber": 2000 }
+    { "id": "meerkoenig", "ruhm": 180, "volk": 700, "besitz": 10, "laender": 2, "schiffe": 1, "anfuehrer": 1, "silber": 2000 }
   ],
   "weiter": { "ruhm": 40, "volk": 150, "besitz": 2, "laender": 1, "silber": 1500 }
 }

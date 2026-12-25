@@ -63,9 +63,17 @@ Noch nicht online. Alles liegt auf dem Zweig `claude/project-thread-tdu6hv`. Die
 - Schlacht: „Angriff!“ schickt alle Trupps los, sie suchen sich danach selbst den nächsten Gegner, bis man einem Trupp etwas anderes befiehlt. Übungskampf dauert damit 1 bis 2 Minuten (Regelwerte unverändert). Zahlen und Mutbalken rücken im Gedränge auseinander. Kopfzeile am Handy in zwei Reihen.
 - Heimat: Schiffbau und Saga weiter nach oben.
 
+**Ziel und Anfang** (26.12., Vorschlag, jedes einzeln abschaltbar in src/data/schalter.json)
+- Erste Beute (`ersteBeute`): Beim allerersten Sieg findet die Mannschaft einen versteckten Schatz, die Silberbeute wird auf 200 aufgefüllt (`ersteBeute.silberMindestens` in regeln.json). Reric bringt so 200 statt 42 Silber, das zweite Schiff ist für Schweden sofort, für Norweger nach gut einer Stunde bezahlbar.
+- Wachsende Halle (`wachsendeHalle`): Die Grenze von 400 Leuten wächst um 50 je Titel und 40 je eigenem Ort oder Siedlung (`halle` in regeln.json). Steht im Heimatfenster.
+- Großes Ziel (`reichsziel`): Wer „König über das Meer“ wird, hat gewonnen (`ziel` in titel.json). Oben im Heimatfenster: „Dein Ziel“ mit Balken für Ruhm, Leute, Orte, Länder. Beim Erreichen ein Siegesfenster (Zeit, Siege, Saga, Orte, Länder, Leute, Schiffe), danach geht es mit Ehren weiter.
+- Geändert: „König über das Meer“ braucht 2 statt 3 Länder (das dritte Land ist jetzt die erste Ehre). Erstes Ereignis 30 Minuten statt 2 Stunden nach der ersten Heimkehr.
+- Probelauf (neue Spielweise „reich“ im Durchspielen, 50 Tage, 18 Läufe): 17 von 18 schaffen das Ziel, nach 18 bis 46 Tagen, meist nach etwa 4 Wochen. Dänen am schnellsten (etwa 3,5 Wochen), Norweger und Schweden etwa 4,5 Wochen.
+- Anfang (nachgespielt, erste 3 Stunden): Sieg nach 5 Minuten, Heimkehr nach 10, Saga-Tat sofort, erstes Ereignis nach 40 Minuten. Die nächsten Ziele sind 1 bis 3 Stunden entfernt (Absicht laut Bauplan: am Anfang ein paar Blicke am Tag).
+
 ## Fehlt oder offen
 - Kämpfer gestalten: Die Figuren in der Schlacht sind noch klein und einfach.
-- Wann hat man gewonnen? Name des Spiels? (Bauplan „Noch offen“)
+- Name des Spiels? (Bauplan „Noch offen“). Gewinnen: Vorschlag „König über das Meer“, Peter muss noch zustimmen.
 - Alle Zahlen sind Startwerte und noch nicht durchgespielt.
 
 ## Bekannte Schwächen

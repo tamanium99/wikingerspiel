@@ -7,6 +7,7 @@ import { an } from '../core/schalter';
 import { t } from '../i18n/text';
 import { klang, type KlangName } from './klang';
 import { titelName } from './anfuehrer';
+import { ZIEL_RANG } from '../core/titel';
 import type { Karte } from './karte';
 import './effekte.css';
 
@@ -226,6 +227,7 @@ export function feiern(ms: Meldung[], nachSchlacht = false): void {
       case 'sieg':
         if (!nachSchlacht) toene.push('sieg');
         toast('sieg', t('effekt.sieg', { ziel: name(m.ziel) }), beuteZeilen(m.beute).join(' · '));
+        if (m.schatz) { toene.push('muenzen'); toast('gold', t('effekt.schatz', { n: m.schatz })); }
         funken(m.ziel);
         break;
       case 'knapp':
@@ -266,6 +268,10 @@ export function feiern(ms: Meldung[], nachSchlacht = false): void {
       case 'titel':
         toene.push('sieg');
         toast('titel', t('effekt.titel', { titel: titelName(m.rang) }), m.silber ? t('effekt.plusSilber', { n: m.silber }) : '');
+        break;
+      case 'reichsieg':
+        toene.push('saga');
+        toast('titel', t('effekt.reichsieg'), t('effekt.titel', { titel: titelName(ZIEL_RANG) }));
         break;
       case 'angriff':
         if (m.ausgang === 'verloren' || m.ausgang === 'aufgegeben') { toene.push('niederlage'); toast('verlust', t('effekt.verloren', { ziel: name(m.ziel) })); }

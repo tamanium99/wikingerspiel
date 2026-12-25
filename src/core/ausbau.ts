@@ -2,7 +2,7 @@
 // Keine Anzeige, nur Rechnen. Jede Neuerung hat einen eigenen Schalter (schalter.json).
 import type { Daten } from './daten';
 import { an } from './schalter';
-import { bevoelkerung, type Besitz, type Schiff, type Spielstand } from './regeln';
+import { bevoelkerung, hoechstensLeute, type Besitz, type Schiff, type Spielstand } from './regeln';
 
 const TAG = 86_400_000;
 
@@ -88,7 +88,7 @@ export function gefolgeWartend(d: Daten, st: Spielstand, zeit = st.jetzt): numbe
 /** So viele kann man jetzt anwerben (Wartende, Silber, Platz bis zur Obergrenze der Leute) */
 export function gefolgeMoeglich(d: Daten, st: Spielstand): number {
   if (!an('gefolge')) return 0;
-  const platz = Math.floor(d.regeln.wirtschaft.hoechstensLeute - bevoelkerung(st));
+  const platz = Math.floor(hoechstensLeute(d, st) - bevoelkerung(st));
   return Math.max(0, Math.min(gefolgeWartend(d, st), Math.floor(st.silber / d.regeln.gefolge.silberProMann), platz));
 }
 
@@ -98,7 +98,7 @@ export function gefolgeAnwerben(d: Daten, st: Spielstand, anzahl: number): strin
   if (anzahl <= 0) return 'fehler.keineAnzahl';
   if (anzahl > gefolgeWartend(d, st)) return 'fehler.gefolgeKeine';
   if (anzahl * d.regeln.gefolge.silberProMann > st.silber) return 'fehler.zuWenigSilber';
-  if (bevoelkerung(st) + anzahl > d.regeln.wirtschaft.hoechstensLeute) return 'fehler.gefolgeKeinPlatz';
+  if (bevoelkerung(st) + anzahl > hoechstensLeute(d, st)) return 'fehler.gefolgeKeinPlatz';
   st.gefolge = { frei: gefolgeWartend(d, st) - anzahl, seit: st.jetzt };
   st.silber -= anzahl * d.regeln.gefolge.silberProMann;
   st.krieger += anzahl;

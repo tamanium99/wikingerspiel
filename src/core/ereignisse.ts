@@ -7,7 +7,7 @@ import { type Daten, ort } from './daten';
 import { weglaengeKm } from './geo';
 import { LAGERPLATZ, lagerBelegt, lejrePreis } from './handel';
 import { an } from './schalter';
-import { aktuelleBeute, aktuelleWachsamkeit, bevoelkerung, hoechstensSchiffe, type Meldung, neuerSchiffsName, type Spielstand, verteidigung, wuerfeln } from './regeln';
+import { aktuelleBeute, aktuelleWachsamkeit, bevoelkerung, hoechstensLeute, hoechstensSchiffe, type Meldung, neuerSchiffsName, type Spielstand, verteidigung, wuerfeln } from './regeln';
 
 const STUNDE = 3_600_000;
 const TAG = 24 * STUNDE;
@@ -317,7 +317,7 @@ function anwenden(d: Daten, st: Spielstand, f: Folgen, zeit: number, ziel?: stri
   for (const k of ['leute', 'krieger'] as const) {
     const roh = f[k];
     if (!roh) continue;
-    const n = roh > 0 ? Math.min(roh, Math.max(0, w.hoechstensLeute - bevoelkerung(st))) : Math.max(-st[k], roh);
+    const n = roh > 0 ? Math.min(roh, Math.max(0, hoechstensLeute(d, st) - bevoelkerung(st))) : Math.max(-st[k], roh);
     st[k] += n;
     neben(k, Math.round(n));
   }

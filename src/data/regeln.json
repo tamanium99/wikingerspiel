@@ -15,6 +15,11 @@
     "eisenProKrieger": 2,
     "eisenDaheimSilber": 1.0
   },
+  "halle": {
+    "_hinweis": "Grenze der Leute (wirtschaft.hoechstensLeute) wächst: so viele mehr je erreichtem Titel und je eigenem Ort oder eigener Siedlung. Schalter wachsendeHalle.",
+    "proTitel": 50,
+    "proOrt": 40
+  },
   "schiff": {
     "hoechstensSchiffe": 4,
     "mannschaftHoechstens": 40,
@@ -36,6 +41,10 @@
     "zufallSpanne": 0.15,
     "knappVerlorenAb": 0.6,
     "handelsSperreTage": 10
+  },
+  "ersteBeute": {
+    "_hinweis": "Beim allerersten Sieg eines Spiels findet die Mannschaft einen versteckten Schatz: Die Silberbeute wird auf mindestens so viel aufgefüllt. Schalter ersteBeute.",
+    "silberMindestens": 200
   },
   "kundschaft": {
     "mannschaftMindestens": 3,

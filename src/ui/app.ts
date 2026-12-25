@@ -13,7 +13,7 @@ import { Karte, type OrtBild, type SchiffAnzeige } from './karte';
 import { type Aufstellung, schlachtAufstellen, schlachtWeiter, ueberlebende } from '../core/schlacht';
 import { SchlachtAnsicht } from './schlacht';
 import { type Aufgabe, AUFGABEN, fortschritt, offeneAufgaben } from '../core/saga';
-import { anfuehrerImSchiff, anfuehrerKnoepfe, anfuehrerMeldung, anfuehrerTafel, anfuehrerWahl, gewaehlterAnfuehrer, titelKurz, titelTafel } from './anfuehrer';
+import { anfuehrerImSchiff, anfuehrerKnoepfe, anfuehrerMeldung, anfuehrerTafel, anfuehrerWahl, gewaehlterAnfuehrer, titelKurz, titelName, titelTafel } from './anfuehrer';
 import { anfuehrerVon, wirkung } from '../core/anfuehrer';
 import { kannWinterlager, naheWinterlager, SCHUTZGELD, schutzgeldSumme, tributAktiv, tributProTag, WINTERLAGER, winterlager, winterlagerSetzen } from '../core/schutzgeld';
 import { an } from '../core/schalter';
@@ -22,6 +22,8 @@ import { abfahrt, effekteVerbinden, feiern, leisteFeld } from './effekte';
 import { artZusatz, besitzSicherHtml, chanceText, garnisonHinweis, nahrungHinweis, schiffBauHtml, schiffBauVerbinden, silberHtml } from './ausbau';
 import { artWerte, befestigen, gefolgeAnwerben, platzFuerMann } from '../core/ausbau';
 import { eisenVerkaufen, nahrungProStunde, sichereGarnison } from '../core/regeln';
+import { halleZeile, siegHtml, zielTafel } from './reich';
+import { ZIEL_RANG } from '../core/titel';
 import { einstellungenHtml, einstellungenVerbinden, einstiegAktiv, einstiegVerbinden } from './einstieg';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -77,7 +79,8 @@ function meldungText(m: Meldung): string {
   const name = (id: string) => ort(D, id).name;
   switch (m.art) {
     case 'sieg': return t('meldung.sieg', { schiff: m.schiff, ziel: name(m.ziel), verluste: m.verluste, ...m.beute })
-      + (m.waren && Object.keys(m.waren).length ? ' ' + t('meldung.beuteWaren', { liste: warenListe(m.waren) }) : '');
+      + (m.waren && Object.keys(m.waren).length ? ' ' + t('meldung.beuteWaren', { liste: warenListe(m.waren) }) : '')
+      + (m.schatz ? ' ' + t('meldung.schatz', { n: m.schatz }) : '');
     case 'knapp': return t('meldung.knapp', { schiff: m.schiff, ziel: name(m.ziel), verluste: m.verluste, ueberlebende: m.ueberlebende });
     case 'totalverlust': return t('meldung.totalverlust', { schiff: m.schiff, ziel: name(m.ziel), mannschaft: m.mannschaft });
     case 'handel': {
@@ -107,6 +110,7 @@ function meldungText(m: Meldung): string {
     case 'saga': return t('meldung.saga', { titel: t('saga.' + m.aufgabe).split(':')[0], silber: m.silber });
     case 'anfuehrerTot': case 'anfuehrerStufe': case 'titel': return anfuehrerMeldung(m) ?? '';
     case 'ereignis': return ereignisMeldungText(m);
+    case 'reichsieg': return t('meldung.reichsieg', { titel: titelName(ZIEL_RANG) });
   }
 }
 
@@ -500,8 +504,10 @@ function zeigeLejre(): void {
   const siedlungen = Object.entries(st.siedlungen).map(([id, s]) => `${ort(D, id).name}: ${Math.floor(s.leute)}`).join(', ');
   const maxAus = Math.max(0, Math.min(Math.floor(st.leute), Math.floor(st.eisen / (w.eisenProKrieger * D.volk.ausruestungKosten))));
   const html = `<h2>${ort(D, D.heimat).name}</h2>
+    ${zielTafel(st, dauerText)}
     <p>${t('ort.heimat.' + D.volk.id)} ${t('lejre.wirtschaft')}<br>
     <small>${t('lejre.zuwachs', { nahrung: komma(nahrung), eisen: komma(eisen), leute: komma(leute), silber: komma(steuer) })}</small>
+    <br><small>${halleZeile(D, st)}</small>
     ${siedlungen ? `<br><small>${t('lejre.siedlungen', { liste: siedlungen })}</small>` : ''}
     <br><small>${t('lejre.ruhm', { ruhm: Math.floor(st.ruhm), krieger: komma(an('ruhmGrenze') ? Math.min(r.ruhm.zulaufHoechstensProTag, st.ruhm * r.ruhm.kriegerProRuhmProTag) * (st.nahrung > 0 ? 1 : 0) : st.ruhm * r.ruhm.kriegerProRuhmProTag) })}</small></p>
     ${nahrungHinweis(D, st, dauerText)}
@@ -586,6 +592,17 @@ function zeigeBericht(meldungen: Meldung[], titel: string, zusatz = ''): void {
   $('#neu').addEventListener('click', () => {
     zeigeVolkWahl(true);
   });
+}
+
+/** Das große Ziel ist erreicht: einmal das Siegesfenster zeigen. Gibt true zurück, wenn es gezeigt wird. */
+function siegZeigen(): boolean {
+  const s = ablage.stand.reichsieg;
+  if (!s || s.gesehen || schlachtLaeuft) return false;
+  s.gesehen = true;
+  speichern(ablage);
+  blattOeffnen(siegHtml(ablage.stand, dauerText), () => {});
+  $('#sieg-weiter').addEventListener('click', blattSchliessen);
+  return true;
 }
 
 /** Volk wählen: beim ersten Start und bei jedem neuen Spiel. */
@@ -680,6 +697,7 @@ function takt(): void {
     }
   }
   ablage.gesehenBis = ablage.stand.jetzt;
+  siegZeigen();
   aktualisieren();
 }
 
@@ -752,6 +770,7 @@ function start(): void {
   ereignisseVerbinden({ D, stand: () => ablage.stand, blattOeffnen, blattSchliessen, blattOffen: () => !$('#blatt').hidden, dauerText,
     fertig: () => { aktualisieren(); speichern(ablage); } });
   if (!entscheidungZeigen(ungesehen.length ? bericht : undefined) && ungesehen.length) bericht();
+  siegZeigen();
   ablage.gesehenBis = ablage.stand.jetzt;
   speichern(ablage);
   aktualisieren();

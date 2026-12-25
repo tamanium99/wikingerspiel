@@ -56,9 +56,37 @@ export function titelPruefen(st: Spielstand, neu: Meldung[]): void {
   st.titel ??= 0;
   for (let i = 0; i < 100; i++) {
     const ziel = titelStufe(st.titel + 1), ist = titelStand(st);
-    if (ist.ruhm < ziel.ruhm || ist.volk < ziel.volk || ist.besitz < ziel.besitz || ist.laender < ziel.laender) return;
+    if (ist.ruhm < ziel.ruhm || ist.volk < ziel.volk || ist.besitz < ziel.besitz || ist.laender < ziel.laender) break;
     st.titel++;
     st.silber += ziel.silber;
     neu.push({ zeit: st.jetzt, art: 'titel', rang: st.titel, silber: ziel.silber });
   }
+  reichPruefen(st, neu);
+}
+
+// ---------- Das große Ziel ----------
+
+/** Rang des Titels, mit dem man gewonnen hat (-1: kein Ziel) */
+export const ZIEL_RANG = TITEL.findIndex((x) => x.id === daten.ziel);
+
+export function zielAn(): boolean {
+  return an('reichsziel') && an('titel') && ZIEL_RANG > 0;
+}
+
+/** Fortschritt zum großen Ziel: je Bedingung, was man hat und was gebraucht wird */
+export function zielFortschritt(st: Spielstand): { art: keyof Bedingung; ist: number; soll: number }[] {
+  const ziel = titelStufe(ZIEL_RANG), ist = titelStand(st);
+  return (['ruhm', 'volk', 'besitz', 'laender'] as const).filter((k) => ziel[k] > 0).map((k) => ({ art: k, ist: Math.floor(ist[k]), soll: ziel[k] }));
+}
+
+/** Ziel erreicht? Dann einmal festhalten, was man geschafft hat. Das Spiel geht danach weiter. */
+function reichPruefen(st: Spielstand, neu: Meldung[]): void {
+  if (!zielAn() || st.reichsieg || (st.titel ?? 0) < ZIEL_RANG) return;
+  st.reichsieg = {
+    zeit: st.jetzt, dauer: Math.max(0, st.jetzt - (st.beginn ?? st.jetzt)),
+    siege: st.saga?.siege ?? 0, saga: st.saga?.erledigt.length ?? 0,
+    besitz: Object.keys(st.besitz).length + Object.keys(st.siedlungen).length,
+    laender: beherrschteLaender(st).map((l) => l.id), volk: Math.floor(titelStand(st).volk), schiffe: st.schiffe.length,
+  };
+  neu.push({ zeit: st.jetzt, art: 'reichsieg' });
 }

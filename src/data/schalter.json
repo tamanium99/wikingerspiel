@@ -21,5 +21,8 @@
   "gefolge": true,
   "garnisonSicher": true,
   "ruhmGrenze": true,
-  "eisenDaheim": true
+  "eisenDaheim": true,
+  "ersteBeute": true,
+  "wachsendeHalle": true,
+  "reichsziel": true
 }

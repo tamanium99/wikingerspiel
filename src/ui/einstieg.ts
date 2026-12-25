@@ -4,6 +4,8 @@ import { type Daten, ort } from '../core/daten';
 import type { Spielstand } from '../core/regeln';
 import { an } from '../core/schalter';
 import { t } from '../i18n/text';
+import { ZIEL_RANG, zielAn } from '../core/titel';
+import { titelName } from './anfuehrer';
 import { klang, tonAn, tonSetzen } from './klang';
 import type { Karte } from './karte';
 import './einstieg.css';
@@ -108,7 +110,7 @@ const SCHRITTE: Schritt[] = [
   {
     id: 'ende',
     wann: (l) => hatte(l.st, 'heimkehr') && !l.blattTitel && !l.blattOrt && (!an('saga') || merken().erledigt.includes('saga')),
-    text: () => t('einstieg.ende'),
+    text: () => t('einstieg.ende') + (zielAn() ? ' ' + t('einstieg.grossesZiel', { titel: titelName(ZIEL_RANG) }) : ''),
   },
 ];
 

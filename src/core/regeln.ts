@@ -55,7 +55,7 @@ export interface ZielZustand {
 }
 
 export type Meldung =
-  | { zeit: number; art: 'sieg'; schiff: string; ziel: string; verluste: number; beute: Beute; waren: Record<string, number> }
+  | { zeit: number; art: 'sieg'; schiff: string; ziel: string; verluste: number; beute: Beute; waren: Record<string, number>; /** versteckter Schatz beim ersten Sieg (in beute.silber enthalten) */ schatz?: number }
   | { zeit: number; art: 'knapp'; schiff: string; ziel: string; verluste: number; ueberlebende: number }
   | { zeit: number; art: 'totalverlust'; schiff: string; ziel: string; mannschaft: number }
   | { zeit: number; art: 'handel'; schiff: string; ziel: string; verkauft: Record<string, number>; erloes: number; gekauft: { ware: string; menge: number; kosten: number } | null }
@@ -78,6 +78,7 @@ export type Meldung =
   | { zeit: number; art: 'anfuehrerTot'; name: string }
   | { zeit: number; art: 'anfuehrerStufe'; name: string; stufe: number }
   | { zeit: number; art: 'titel'; rang: number; silber: number }
+  | { zeit: number; art: 'reichsieg' }
   | SchutzgeldMeldung;
 
 export interface Land { id: string; name: string; orte: string[] }
@@ -151,14 +152,23 @@ export interface Spielstand {
   winterlager?: string | null;
   /** Gefolgsleute, die auf Anwerbung warten */
   gefolge?: GefolgeStand;
+  /** Der erste Sieg mit verstecktem Schatz ist schon gewesen */
+  ersteBeute?: boolean;
+  /** Wann das Spiel begann (bei alten Ständen: geschätzt) */
+  beginn?: number;
+  /** Das große Ziel ist erreicht (Titel aus titel.json „ziel“) */
+  reichsieg?: ReichSieg;
   naechsteSchiffNr: number;
   meldungen: Meldung[];
 }
 
+/** Was beim Erreichen des großen Ziels festgehalten wird */
+export interface ReichSieg { zeit: number; dauer: number; siege: number; saga: number; besitz: number; laender: string[]; volk: number; schiffe: number; gesehen?: boolean }
+
 export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.random() * 2 ** 31)): Spielstand {
   const s = d.volk.start;
   const st: Spielstand = {
-    version: 2, volk: d.volk.id, seed, wuerfe: 0, jetzt,
+    version: 2, volk: d.volk.id, seed, wuerfe: 0, jetzt, beginn: jetzt,
     leute: s.leute, krieger: s.krieger, nahrung: s.nahrung, eisen: s.eisen, silber: s.silber,
     schiffe: [leeresSchiff(1, d.volk.schiffsnamen[0], 'daheim')],
     ziele: {}, siedlungen: {}, besitz: {}, ruhm: 0, lager: {}, markt: {}, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
@@ -172,6 +182,8 @@ export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
   st.besitz ??= {};
   st.ruhm ??= 0;
   st.saga ??= leereSaga();
+  st.ersteBeute ??= st.saga.siege > 0;
+  st.beginn ??= Math.min(st.jetzt, ...st.meldungen.map((m) => m.zeit));
   st.rivalen ??= {};
   if (an('rivalen')) for (const v of VOELKER) if (v.id !== d.volk.id) st.rivalen[v.id] ??= { naechste: st.jetzt + d.regeln.rivalen.ersteFahrtNachTagen * TAG, fahrten: 0 };
   st.lager ??= {};
@@ -250,6 +262,16 @@ function mannschaftUnterwegs(st: Spielstand): number {
 function garnisonen(st: Spielstand): number {
   return Object.values(st.besitz ?? {}).reduce((a, b) => a + b.garnison, 0);
 }
+/** Wie viele Leute höchstens (daheim, auf Fahrt, in Garnisonen). Wächst mit Titeln und eigenen Orten. */
+export function hoechstensLeute(d: Daten, st: Spielstand): number {
+  const grund = d.regeln.wirtschaft.hoechstensLeute;
+  if (!an('wachsendeHalle')) return grund;
+  const h = d.regeln.halle;
+  const titel = an('titel') ? st.titel ?? 0 : 0;
+  const orte = Object.keys(st.besitz ?? {}).length + Object.keys(st.siedlungen ?? {}).length;
+  return grund + titel * h.proTitel + orte * h.proOrt;
+}
+
 export function bevoelkerung(st: Spielstand): number {
   return st.leute + st.krieger + mannschaftUnterwegs(st) + garnisonen(st);
 }
@@ -283,11 +305,12 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
   const w = d.regeln.wirtschaft;
   const h = ms / STUNDE;
   const alle = bevoelkerung(st);
+  const grenze = hoechstensLeute(d, st);
   // Leute wachsen gleichmäßig. Für die Nahrung zählt der Mittelwert, so ist das Ergebnis
   // gleich, egal ob in einem großen oder vielen kleinen Schritten gerechnet wird.
   let plus = 0;
-  if (st.nahrung > 0 && alle < w.hoechstensLeute) {
-    plus = Math.min(((w.grundwachstumLeuteProStunde * d.volk.bevoelkerungswachstum) / 100) * h, w.hoechstensLeute - alle);
+  if (st.nahrung > 0 && alle < grenze) {
+    plus = Math.min(((w.grundwachstumLeuteProStunde * d.volk.bevoelkerungswachstum) / 100) * h, grenze - alle);
   }
   // Ruhm verblasst langsam. Solange er da ist, schließen sich freie Krieger mit eigenen Waffen an.
   const ru = d.regeln.ruhm;
@@ -304,7 +327,7 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
     const rest = k > 0 ? (r0 * (Math.exp(-k * t1) - Math.exp(-k * h))) / k : r0 * (h - t1);
     zulaufRoh = st.nahrung > 0 ? (ru.zulaufHoechstensProTag * t1 + rest * ru.kriegerProRuhmProTag) / 24 : 0;
   }
-  const zulauf = Math.min(zulaufRoh, Math.max(0, w.hoechstensLeute - alle - plus));
+  const zulauf = Math.min(zulaufRoh, Math.max(0, grenze - alle - plus));
   const mittel = alle + plus / 2 + zulauf / 2;
   const bauern = st.leute + plus / 2;
   st.nahrung += (bauern * w.nahrungProBauerProStunde - mittel * w.nahrungVerbrauchProKopfProStunde) * h;
@@ -538,7 +561,8 @@ function ueberfallAuswerten(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[],
     // Das Schiff fasst eine feste Menge. Zuerst Silber, dann Eisen, dann Nahrung.
     let platz = ladungVon(d, s, st);
     const nimm = (menge: number) => { const n = Math.min(platz, Math.floor(menge * beuteAnteil)); platz -= n; return n; };
-    const silber = nimm(voll.silber), eisen = nimm(voll.eisen);
+    let silber = nimm(voll.silber);
+    const eisen = nimm(voll.eisen);
     const waren: Record<string, number> = {};
     let warenVoll = 0, warenGenommen = 0;
     for (const [ware, menge] of Object.entries(ort(d, a.ziel).beuteWaren ?? {})) {
@@ -547,11 +571,19 @@ function ueberfallAuswerten(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[],
       if (n > 0) waren[ware] = n;
     }
     const nahrung = nimm(voll.nahrung);
+    // Der allererste Sieg: ein versteckter Schatz füllt das Silber auf (zählt nicht als Beute des Ortes)
+    let schatz = 0;
+    if (an('ersteBeute') && !st.ersteBeute) {
+      st.ersteBeute = true;
+      schatz = Math.max(0, d.regeln.ersteBeute.silberMindestens - silber);
+    }
+    const ortSilber = silber;
+    silber += schatz;
     s.ladung = { silber, nahrung, eisen };
     s.waren = waren;
     const gesamt = voll.silber + voll.eisen + voll.nahrung + warenVoll;
-    genommen = gesamt > 0 ? (silber + eisen + nahrung + warenGenommen) / gesamt : beuteAnteil;
-    neu.push({ zeit, art: 'sieg', schiff: s.name, ziel: a.ziel, verluste, beute: { ...s.ladung }, waren: { ...waren } });
+    genommen = gesamt > 0 ? (ortSilber + eisen + nahrung + warenGenommen) / gesamt : beuteAnteil;
+    neu.push({ zeit, art: 'sieg', schiff: s.name, ziel: a.ziel, verluste, beute: { ...s.ladung }, waren: { ...waren }, ...(schatz ? { schatz } : {}) });
     st.ruhm += (ort(d, a.ziel).staerke ?? 1) * d.regeln.ruhm.proStaerkeBeiSieg + silber * d.regeln.ruhm.proSilberBeute;
     if (a.art === 'ueberfall' && a.garnison) einnehmen(d, st, s, a.ziel, a.garnison, zeit, neu);
     zurueckSchicken(s);
