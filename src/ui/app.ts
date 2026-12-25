@@ -88,6 +88,7 @@ function meldungText(m: Meldung): string {
     case 'bereit': return t('meldung.bereit', { schiff: m.schiff, ziel: name(m.ziel) });
     case 'abgebrochen': return t('meldung.abgebrochen', { schiff: m.schiff, ziel: name(m.ziel) });
     case 'siedlung': return t(m.neu ? 'meldung.siedlungNeu' : 'meldung.siedlungMehr', { schiff: m.schiff, ziel: name(m.ziel), siedler: m.siedler });
+    case 'rivale': return t('meldung.rivale', { volk: VOELKER.find((v) => v.id === m.volk)?.name ?? '', ziel: name(m.ziel) });
     case 'saga': return t('meldung.saga', { titel: t('saga.' + m.aufgabe).split(':')[0], silber: m.silber });
   }
 }
@@ -380,7 +381,7 @@ function zeigeLejre(): void {
   const siedlungsLeute = Object.values(st.siedlungen).reduce((a, s) => a + s.leute, 0);
   const steuer = (st.leute + st.krieger + st.schiffe.reduce((a, s) => a + s.mannschaft, 0) + siedlungsLeute) * w.steuerSilberProKopfProStunde;
   const siedlungen = Object.entries(st.siedlungen).map(([id, s]) => `${ort(D, id).name}: ${Math.floor(s.leute)}`).join(', ');
-  const maxAus = Math.max(0, Math.min(Math.floor(st.leute), Math.floor(st.eisen / w.eisenProKrieger)));
+  const maxAus = Math.max(0, Math.min(Math.floor(st.leute), Math.floor(st.eisen / (w.eisenProKrieger * D.volk.ausruestungKosten))));
   const bauGrund = kannSchiffBauen(D, st);
   const html = `<h2>${ort(D, D.heimat).name}</h2>
     <p>${t('ort.heimat.' + D.volk.id)} ${t('lejre.wirtschaft')}<br>
@@ -388,7 +389,7 @@ function zeigeLejre(): void {
     ${siedlungen ? `<br><small>${t('lejre.siedlungen', { liste: siedlungen })}</small>` : ''}
     <br><small>${t('lejre.ruhm', { ruhm: Math.floor(st.ruhm), krieger: ((st.ruhm * r.ruhm.kriegerProRuhmProTag)).toFixed(1) })}</small></p>
     <h3>${t('lejre.ausruesten')}</h3>
-    <p>${t('lejre.ausruestenText', { eisen: w.eisenProKrieger })}</p>
+    <p>${t('lejre.ausruestenText', { eisen: w.eisenProKrieger * D.volk.ausruestungKosten })}</p>
     <label>Anzahl: <b id="aus-zahl">${Math.min(maxAus, 5)}</b>
       <input type="range" id="wahl-aus" min="0" max="${maxAus}" value="${Math.min(maxAus, 5)}"></label>
     <button id="ausruesten" ${maxAus ? '' : 'disabled'}>${t('knopf.ausruesten')}</button>
@@ -480,6 +481,7 @@ function aufstellungFuer(schiffId: number): Aufstellung | null {
   return {
     seed: (st.seed ^ (s.auftrag.abfahrt >>> 0) ^ s.id) >>> 0,
     krieger: s.mannschaft,
+    staerke: D.volk.kampfStaerke,
     hoechstensTrupps: Math.min(r.schlacht.truppsHoechstens, r.schlacht.truppsGrund + r.schlacht.truppsProSchiff * (s.verband?.length ?? 0)),
     feind: verteidigung(D, st, o.id),
     ort: o.kampf ?? 'dorf',

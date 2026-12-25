@@ -1,7 +1,7 @@
 // Die Spielregeln. Hier gibt es keine Anzeige, nur Rechnen.
 // Alles hängt nur vom Spielstand und der Spielzeit ab, damit das Nachrechnen
 // nach langer Abwesenheit genau dasselbe ergibt wie das Zuschauen.
-import { type Beute, type Daten, ort, weg } from './daten';
+import { type Beute, type Daten, ort, VOELKER, weg } from './daten';
 import { weglaengeKm } from './geo';
 import { leereSaga, sagaPruefen, type SagaStand, sagaZaehlen } from './saga';
 import { istMarkt, kaufen, LAGERPLATZ, wirdAngeboten, lagerBelegt, lejrePreis, type MarktLage, verkaufen } from './handel';
@@ -60,7 +60,11 @@ export type Meldung =
   | { zeit: number; art: 'angriff'; ziel: string; angreifer: number; ausgang: 'gehalten' | 'zurueckgeschlagen' | 'verloren' | 'aufgegeben'; verluste: number; heim: number; beute: number }
   | { zeit: number; art: 'abgebrochen'; schiff: string; ziel: string }
   | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean }
-  | { zeit: number; art: 'saga'; aufgabe: string; silber: number };
+  | { zeit: number; art: 'saga'; aufgabe: string; silber: number }
+  | { zeit: number; art: 'rivale'; volk: string; ziel: string };
+
+/** Ein anderes Volk, das der Computer steuert: es fährt selbst auf Raubzug. */
+export interface Rivale { naechste: number; fahrten: number }
 
 export type Schwerpunkt = 'landwirtschaft' | 'eisen' | 'handel' | 'werft';
 export type Plan = 'halten' | 'ausfallen' | 'aufgeben';
@@ -104,6 +108,8 @@ export interface Spielstand {
   fahrten: number;
   /** Taten der Saga */
   saga?: SagaStand;
+  /** Die anderen beiden Völker */
+  rivalen?: Record<string, Rivale>;
   naechsteSchiffNr: number;
   meldungen: Meldung[];
 }
@@ -125,6 +131,8 @@ export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
   st.besitz ??= {};
   st.ruhm ??= 0;
   st.saga ??= leereSaga();
+  st.rivalen ??= {};
+  for (const v of VOELKER) if (v.id !== d.volk.id) st.rivalen[v.id] ??= { naechste: st.jetzt + d.regeln.rivalen.ersteFahrtNachTagen * TAG, fahrten: 0 };
   st.lager ??= {};
   st.markt ??= {};
   for (const s of st.schiffe) {
@@ -221,6 +229,7 @@ function naechstesEreignis(st: Spielstand): number {
     if (s.zustand === 'imBau') t = Math.min(t, s.bauFertig);
   }
   for (const b of Object.values(st.besitz ?? {})) t = Math.min(t, b.naechsterAngriff);
+  for (const rv of Object.values(st.rivalen ?? {})) t = Math.min(t, rv.naechste);
   return t;
 }
 
@@ -296,7 +305,37 @@ function melden(d: Daten, st: Spielstand, neu: Meldung[]): void {
   if (st.meldungen.length > 200) st.meldungen.splice(0, st.meldungen.length - 200);
 }
 
+/** Ein anderes Volk plündert ein Ziel: dort ist dann weniger zu holen, und man ist wachsamer. */
+function rivaleFaehrt(d: Daten, st: Spielstand, volkId: string, neu: Meldung[]): void {
+  const rv = st.rivalen![volkId];
+  const rr = d.regeln.rivalen;
+  const zeit = rv.naechste;
+  const heim = VOELKER.find((v) => v.id === volkId)!.heimat;
+  const reich = Math.min(rr.reichweiteKmHoechstens, rr.reichweiteKmStart + rv.fahrten * rr.reichweiteKmProFahrt);
+  const moeglich = d.orte
+    .filter((o) => o.art === 'ort' && !st.besitz[o.id] && d.wege[`${heim}>${o.id}`])
+    .map((o) => ({ id: o.id, km: weglaengeKm(d.wege[`${heim}>${o.id}`]) }))
+    .filter((x) => x.km <= reich);
+  if (moeglich.length) {
+    const summe = moeglich.reduce((n, x) => n + 1 / x.km, 0);
+    let w = wuerfeln(st) * summe;
+    const ziel = moeglich.find((x) => (w -= 1 / x.km) <= 0) ?? moeglich[moeglich.length - 1];
+    const z = st.ziele[ziel.id];
+    z.anteil = Math.max(0, aktuelleBeute(d, st, ziel.id, zeit) - rr.beuteNehmen);
+    z.wachsamkeit = aktuelleWachsamkeit(d, st, ziel.id, zeit) + d.regeln.pluendern.wachsamkeitProUeberfall * rr.wachsamkeit;
+    z.seit = zeit;
+    neu.push({ zeit, art: 'rivale', volk: volkId, ziel: ziel.id });
+  }
+  rv.fahrten++;
+  rv.naechste = zeit + (rr.abstandTageMin + (rr.abstandTageMax - rr.abstandTageMin) * wuerfeln(st)) * TAG;
+}
+
 function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
+  for (;;) {
+    const rivale = Object.entries(st.rivalen ?? {}).filter(([, rv]) => rv.naechste <= st.jetzt).sort((a, b) => a[1].naechste - b[1].naechste || (a[0] < b[0] ? -1 : 1))[0];
+    if (!rivale) break;
+    rivaleFaehrt(d, st, rivale[0], neu);
+  }
   for (;;) {
     const faellig = Object.entries(st.besitz).filter(([, b]) => b.naechsterAngriff <= st.jetzt).sort((a, b) => a[1].naechsterAngriff - b[1].naechsterAngriff || (a[0] < b[0] ? -1 : 1))[0];
     if (!faellig) break;
@@ -375,7 +414,7 @@ function ueberfallen(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void 
   const p = d.regeln.pluendern;
   const zeit = a.ankunft;
   const abwehr = verteidigung(d, st, a.ziel, zeit);
-  const kraft = s.mannschaft * (1 - p.zufallSpanne + 2 * p.zufallSpanne * wuerfeln(st));
+  const kraft = s.mannschaft * d.volk.kampfStaerke * (1 - p.zufallSpanne + 2 * p.zufallSpanne * wuerfeln(st));
   const verhaeltnis = abwehr > 0 ? kraft / abwehr : 99;
   let ausgang: Ausgang;
   if (verhaeltnis >= 1) ausgang = { art: 'sieg', verluste: Math.min(s.mannschaft, Math.round((s.mannschaft * 0.2) / verhaeltnis ** 1.5)) };
@@ -717,7 +756,7 @@ export function kriegerAusruesten(d: Daten, st: Spielstand, anzahl: number, mitS
     st.krieger += anzahl;
     return null;
   }
-  const kosten = anzahl * d.regeln.wirtschaft.eisenProKrieger;
+  const kosten = Math.ceil(anzahl * d.regeln.wirtschaft.eisenProKrieger * d.volk.ausruestungKosten);
   if (kosten > st.eisen) return 'fehler.zuWenigEisen';
   st.eisen -= kosten;
   st.leute -= anzahl;

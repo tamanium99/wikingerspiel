@@ -35,7 +35,9 @@
           53.7,
           56.0
         ]
-      }
+      },
+      "ausruestungKosten": 1.5,
+      "kampfStaerke": 1.0
     },
     {
       "id": "norweger",
@@ -49,8 +51,8 @@
         "eisen": 40,
         "silber": 100
       },
-      "bevoelkerungswachstum": 110,
-      "eigenesEisen": 35,
+      "bevoelkerungswachstum": 65,
+      "eigenesEisen": 170,
       "schiffsnamen": [
         "Fjordhengst",
         "Nordstern",
@@ -71,7 +73,9 @@
           57.9,
           60.2
         ]
-      }
+      },
+      "ausruestungKosten": 1.0,
+      "kampfStaerke": 1.2
     },
     {
       "id": "schweden",
@@ -85,8 +89,8 @@
         "eisen": 25,
         "silber": 200
       },
-      "bevoelkerungswachstum": 125,
-      "eigenesEisen": 25,
+      "bevoelkerungswachstum": 100,
+      "eigenesEisen": 100,
       "schiffsnamen": [
         "Ostfahrer",
         "Seeadler",
@@ -107,7 +111,9 @@
           58.2,
           60.5
         ]
-      }
+      },
+      "ausruestungKosten": 1.0,
+      "kampfStaerke": 1.1
     }
   ]
 }

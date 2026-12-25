@@ -293,5 +293,6 @@
   "saga.ferneFahrt": "Ferne Fahrt: Siege in Paris, Köln, Trier, Bordeaux, Lissabon, Sevilla, Pisa, Luni, Rom oder Kiew.",
   "saga.seekoenig": "Seekönig: Erreiche 40 Ruhm.",
   "saga.jarl": "Jarl über Länder: Halte drei Orte zugleich.",
-  "saga.schatz": "Schatzkammer: Sammle 5000 Silber."
+  "saga.schatz": "Schatzkammer: Sammle 5000 Silber.",
+  "meldung.rivale": "Kunde von See: {volk} haben {ziel} geplündert. Dort ist jetzt weniger zu holen."
 }

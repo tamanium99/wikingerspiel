@@ -90,5 +90,15 @@
     "truppsGrund": 3,
     "truppsProSchiff": 2,
     "truppsHoechstens": 8
+  },
+  "rivalen": {
+    "ersteFahrtNachTagen": 1,
+    "abstandTageMin": 1,
+    "abstandTageMax": 3,
+    "beuteNehmen": 0.6,
+    "wachsamkeit": 0.5,
+    "reichweiteKmStart": 900,
+    "reichweiteKmProFahrt": 150,
+    "reichweiteKmHoechstens": 3000
   }
 }

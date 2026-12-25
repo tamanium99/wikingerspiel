@@ -82,7 +82,7 @@ describe('Plündern', () => {
     expect(schaetzung(st, 'hamburg').schaetzung).toBe('unbekannt');
     expect(losfahren(D, st, 1, 'hamburg', 'kundschaft', 3)).toBeNull();
     vorspulen(D, st, START + 2 * TAG);
-    expect(st.meldungen.map((m) => m.art)).toEqual(['kundschaft', 'heimkehr', 'saga']);
+    expect(st.meldungen.map((m) => m.art).filter((a) => a !== 'rivale')).toEqual(['kundschaft', 'heimkehr', 'saga']);
     expect(st.krieger).toBe(30);
     expect(schaetzung(st, 'hamburg').schaetzung).toBe('mittel');
     expect(schaetzung(st, 'hamburg').alterMs).toBeGreaterThan(TAG);
@@ -181,8 +181,9 @@ describe('Handel und Schiffbau', () => {
     expect(st.schiffe.every((s) => s.zustand === 'daheim')).toBe(true);
   });
 
-  it('Krieger ausrüsten kostet Eisen', () => {
+  it('Krieger ausrüsten kostet Eisen, Dänen zahlen mehr (3 statt 2 pro Mann)', () => {
     const st = neuesSpiel(D, START, 1);
+    st.eisen = 15;
     expect(kriegerAusruesten(D, st, 5)).toBeNull();
     expect(st.eisen).toBe(0);
     expect(kriegerAusruesten(D, st, 1)).toBe('fehler.zuWenigEisen');
@@ -350,5 +351,17 @@ describe('Saga', () => {
     const tat = st.meldungen.find((m) => m.art === 'saga');
     expect(tat && tat.art === 'saga' && tat.aufgabe).toBe('ersteBeute');
     expect(st.saga!.erledigt).toEqual(['ersteBeute']);
+  });
+});
+
+describe('Die anderen Völker', () => {
+  it('Norweger und Schweden plündern selbst, dort ist dann weniger Beute', () => {
+    const st = neuesSpiel(D, START, 1);
+    vorspulen(D, st, START + 10 * TAG);
+    const raube = st.meldungen.filter((m) => m.art === 'rivale');
+    expect(raube.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(raube.map((m) => m.art === 'rivale' && m.volk))).toEqual(new Set(['norweger', 'schweden']));
+    const letzter = raube[raube.length - 1];
+    if (letzter.art === 'rivale') expect(aktuelleBeute(D, st, letzter.ziel)).toBeLessThan(1);
   });
 });

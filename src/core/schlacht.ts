@@ -46,6 +46,8 @@ export interface SchlachtStand {
   /** Für Zufall bei Aufstellung und Gelände */
   seed: number;
   ende: null | { sieg: boolean };
+  /** Ausrüstung unseres Volkes: Norweger schlagen härter zu */
+  wirStaerke?: number;
 }
 
 const F = werte.feld;
@@ -80,6 +82,8 @@ export interface Aufstellung {
   ort: 'kloster' | 'dorf' | 'stadt' | 'franken';
   /** Gibt es dort einen Fluss? */
   fluss: boolean;
+  /** Ausrüstung unseres Volkes (1 = Dänen) */
+  staerke?: number;
 }
 
 /** Teilt Krieger auf Trupps auf: erst Schildträger, dann Axtkämpfer, dann Bogenschützen. */
@@ -150,7 +154,7 @@ export function schlachtAufstellen(a: Aufstellung): SchlachtStand {
     const y = Math.max(40, my + Math.sin(winkel) * abstand * 0.8);
     trupps.push(neuerTrupp(id++, 'feind', t.art, t.mann, x, y, Math.PI / 2));
   });
-  return { zeit: 0, trupps, gelaende, seed: a.seed, ende: null };
+  return { zeit: 0, trupps, gelaende, seed: a.seed, ende: null, wirStaerke: a.staerke ?? 1 };
 }
 
 function neuerTrupp(id: number, seite: Seite, art: Art, mann: number, x: number, y: number, richtung: number): Trupp {
@@ -317,7 +321,7 @@ function takt(s: SchlachtStand, dt: number): void {
       const flanke = vonWo < Math.PI / 3 ? 1 : vonWo < (2 * Math.PI) / 3 ? K.flanke : K.ruecken;
       let abwehr = (werte.arten[opfer.art].abwehr) * abwehrFaktor(g, opfer);
       if (opfer.befehl.art === 'schildwall' && flanke === 1 && opfer.zustand === 'kaempft') abwehr *= K.schildwallFront;
-      let angriff = w.angriff;
+      let angriff = w.angriff * (t.seite === 'wir' ? s.wirStaerke ?? 1 : 1);
       if (w.ansturm && t.ruhe > 3) angriff *= w.ansturm; // Reiter treffen beim ersten Zusammenstoß hart
       const flieht = opfer.zustand === 'flieht' ? K.fliehendeSchaden : 1;
       treffen(opfer, (t.mann * angriff * K.nahSchaden * flanke * flieht * dt) / abwehr, flanke);
