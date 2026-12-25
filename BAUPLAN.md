@@ -199,3 +199,18 @@ Startauftrag zum Kopieren
 Modell Opus 5.5, Stufe medium, Planmodus an. Dann:
 
 Lies BAUPLAN.md. Wir machen nur Abschnitt 1. Stell mir zuerst deine offenen Fragen, höchstens fünf, und zeig mir dann einen kurzen Plan auf Deutsch. Noch nichts bauen, bis ich zustimme.
+
+14. Änderungen seit dem 16.12.2026
+Entschieden (Peter):
+17.12.: Bei jedem Ort frei wählen (Überfallen, Handeln, Kundschaften), auch Ribe und Haithabu angreifbar. Verteidigung erst nach Kundschaften bekannt. Ladung 800 Teile, zuerst Silber, dann Eisen, dann Nahrung. Limfjord im Westen geschlossen.
+20.12.: Steuern (Silber pro Einwohner). Ganze Karte bis Island, Rom und Kiew, alle Orte nachgeschlagen, schön gemalt (keine einzelnen Bäume und Berge). Besiedeln: Färöer, Island, Dublin. Ruhm, nicht übertrieben. Lager zu Hause für Waren: billig kaufen, lagern, teurer verkaufen. Schlacht mit Einstellung „Welt anhalten“.
+25.12.: Alles fertig bauen ohne Freigabe je Abschnitt. Mehr Städte, mehr Waren (damit gilt „nur vier Werte“ in Teil 4 nicht mehr), fesselnder.
+Vorschlag (Claude, 25.12., darf fliegen):
+Steuer 0,03 Silber pro Kopf und Stunde (0,1 war zu viel: 10.000 Silber in 15 Tagen ohne Zutun).
+Höchstens 4 Schiffe, je Werft-Ort eins mehr. Flotte: 3 Trupps, je Schiff 2 mehr, höchstens 8.
+Dänen zahlen 3 Eisen pro Krieger, Norweger kämpfen 20 % stärker, Schweden 10 %.
+Erste Fahrt: Norweger nach Lindisfarne, Schweden nach Grobiņa.
+Die Computer-Völker plündern alle 1 bis 3 Tage ein Ziel und nehmen dort 60 % der Beute.
+Länder: 11 Länder, wer alle Städte hält, bekommt dort 50 % mehr Ertrag.
+Saga mit 18 Taten, Lohn nur in Silber.
+Späher warnen 6 Stunden vor einem Angriff auf eigene Orte.
