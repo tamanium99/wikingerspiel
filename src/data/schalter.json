@@ -1,0 +1,7 @@
+{
+  "_hinweis": "Jede Neuerung lässt sich hier einzeln abschalten (false). Dann verhält sich das Spiel wie ohne sie.",
+  "rivalen": true,
+  "saga": true,
+  "laender": true,
+  "warnung": true
+}

@@ -355,9 +355,6 @@ export class SchlachtAnsicht {
     const { ctx } = this;
     const farbe = FARBEN[tr.seite];
     const flieht = tr.zustand === 'flieht';
-    const zahl = Math.max(1, Math.min(24, Math.round(tr.mann)));
-    const proReihe = Math.max(1, Math.ceil(Math.sqrt(zahl * 1.8)));
-    const abstand = tr.art === 'reiter' ? 20 : 13;
     const zf = zufallFolge(tr.id * 97);
     // Farbiger Boden unter dem Trupp, damit man die Seiten sofort erkennt
     ctx.fillStyle = tr.seite === 'wir' ? 'rgba(179,38,30,0.22)' : 'rgba(43,76,126,0.25)';
@@ -367,23 +364,27 @@ export class SchlachtAnsicht {
       ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.ellipse(tr.x, tr.y, radius(tr) + 8, (radius(tr) + 8) * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.save();
-    ctx.translate(tr.x, tr.y);
-    ctx.rotate(tr.richtung + Math.PI / 2); // vorne = nach oben im Trupp-Bild
+    // Spielfiguren: eine Figur für etwa fünf Mann, in Reihen nach vorne ausgerichtet
     const schildwall = tr.befehl.art === 'schildwall' && !flieht;
-    for (let i = 0; i < zahl; i++) {
+    const figuren = Math.max(1, Math.min(6, Math.ceil(tr.mann / 6)));
+    const proReihe = Math.min(figuren, schildwall ? 5 : 3);
+    const abst = (tr.art === 'reiter' ? 30 : 22) * (schildwall ? 0.85 : 1);
+    const dreh = tr.richtung + Math.PI / 2;
+    const cos = Math.cos(dreh), sin = Math.sin(dreh);
+    const plaetze: { x: number; y: number; i: number }[] = [];
+    for (let i = 0; i < figuren; i++) {
       const reihe = Math.floor(i / proReihe), spalte = i % proReihe;
-      const inReihe = Math.min(proReihe, zahl - reihe * proReihe);
-      let fx = (spalte - (inReihe - 1) / 2) * abstand * (schildwall ? 0.8 : 1);
-      let fy = reihe * abstand * (schildwall ? 0.75 : 1) - abstand;
-      if (flieht) { fx += (zf() - 0.5) * 22; fy += (zf() - 0.5) * 22; }
-      else { fx += (zf() - 0.5) * 2.5; fy += (zf() - 0.5) * 2.5; }
-      const wippen = Math.sin(this.animation * 8 + i) * (tr.befehl.art === 'halten' ? 0 : 0.8);
-      ctx.save(); ctx.translate(fx, fy + wippen); ctx.scale(1.35, 1.35);
-      this.figur(tr, 0, 0, i, farbe, flieht);
-      ctx.restore();
+      const inReihe = Math.min(proReihe, figuren - reihe * proReihe);
+      let fx = (spalte - (inReihe - 1) / 2) * abst;
+      let fy = (reihe - (Math.ceil(figuren / proReihe) - 1) / 2) * abst * 0.8;
+      if (flieht) { fx += (zf() - 0.5) * 18; fy += (zf() - 0.5) * 18; } else { fx += (zf() - 0.5) * 2; fy += (zf() - 0.5) * 2; }
+      plaetze.push({ x: tr.x + fx * cos - fy * sin, y: tr.y + fx * sin + fy * cos, i });
     }
-    ctx.restore();
+    plaetze.sort((p, q) => p.y - q.y); // hintere zuerst
+    for (const pl of plaetze) {
+      const wippen = tr.befehl.art === 'halten' || flieht ? 0 : Math.abs(Math.sin(this.animation * 7 + pl.i)) * -1.2;
+      this.figur(tr, pl.x, pl.y + wippen, pl.i, farbe, flieht, pl.i === 0);
+    }
     // Fahne und Mut
     const r = radius(tr);
     const fx = tr.x + r * 0.7, fy = tr.y - r - 6;
@@ -408,39 +409,65 @@ export class SchlachtAnsicht {
     ctx.textAlign = 'start';
   }
 
-  private figur(tr: Trupp, x: number, y: number, i: number, farbe: typeof FARBEN.wir, flieht: boolean): void {
+  /** Eine Spielfigur wie auf einer alten Karte: Sockel, dreieckiger Körper, runder Kopf, Zeichen der Truppe. */
+  private figur(tr: Trupp, x: number, y: number, _i: number, farbe: typeof FARBEN.wir, flieht: boolean, anfuehrer: boolean): void {
     const { ctx } = this;
-    ctx.fillStyle = 'rgba(20,15,5,0.3)';
-    ctx.beginPath(); ctx.ellipse(x + 1.5, y + 2, tr.art === 'reiter' ? 7 : 4.5, tr.art === 'reiter' ? 4 : 3, 0, 0, Math.PI * 2); ctx.fill();
+    const g = anfuehrer ? 1.75 : 1.5;
+    const tinte = '#2a1a0e';
+    const koerper = flieht ? '#9a8f80' : tr.art === 'bauer' ? '#8a7350' : farbe.koerper;
+    const hell = '#f1e6c8';
+    ctx.save(); ctx.translate(x, y); ctx.scale(g, g);
+    if (flieht) ctx.rotate(0.35);
+    // Schatten und Sockel
+    ctx.fillStyle = 'rgba(20,15,5,0.35)';
+    ctx.beginPath(); ctx.ellipse(2, 2, tr.art === 'reiter' ? 11 : 8, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = koerper; ctx.strokeStyle = tinte; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(0, 0, tr.art === 'reiter' ? 10 : 7, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     if (tr.art === 'reiter') {
-      ctx.fillStyle = i % 3 ? '#6b4a2b' : '#3a2a1a';
-      ctx.beginPath(); ctx.ellipse(x, y, 3.5, 8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(x, y - 8, 2, 3, 0, 0, Math.PI * 2); ctx.fill();
+      // Pferdekopf vorne am Sockel
+      ctx.beginPath(); ctx.moveTo(6, -1); ctx.quadraticCurveTo(12, -10, 9, -15); ctx.lineTo(13, -13); ctx.quadraticCurveTo(15, -6, 10, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
-    const koerper = tr.art === 'bauer' ? '#7d6a4a' : farbe.koerper;
-    ctx.fillStyle = flieht ? '#9a8f80' : koerper;
-    ctx.beginPath(); ctx.arc(x, y, 3.6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = tr.art === 'bauer' ? '#c9a77a' : '#8c8c8c'; // Kopf: Haube oder Helm
-    ctx.beginPath(); ctx.arc(x, y - 0.3, 2, 0, Math.PI * 2); ctx.fill();
-    if (flieht) return;
-    if (tr.art === 'bogen' || tr.art === 'schuetze') {
-      ctx.strokeStyle = '#4a2e17'; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.arc(x, y - 3, 4, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
-    } else if (tr.art === 'bauer') {
-      ctx.strokeStyle = '#5a4630'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x + 3, y + 2); ctx.lineTo(x + 4, y - 7); ctx.stroke();
-    } else {
-      // Rundschild vorne, bemalt; Axt oder Speer an der Seite
-      const s = tr.art === 'schild' || tr.art === 'speer' || tr.art === 'wache' ? 3.6 : 2.8;
-      const f1 = farbe.schild[i % farbe.schild.length], f2 = farbe.schild[(i + 1) % farbe.schild.length];
-      ctx.fillStyle = f1; ctx.beginPath(); ctx.arc(x, y - 3.2, s, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = f2; ctx.beginPath(); ctx.arc(x, y - 3.2, s, 0, Math.PI); ctx.fill();
-      ctx.strokeStyle = 'rgba(30,20,10,0.8)'; ctx.lineWidth = 0.7;
-      ctx.beginPath(); ctx.arc(x, y - 3.2, s, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = '#d8d0b8'; ctx.beginPath(); ctx.arc(x, y - 3.2, 0.9, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#5a4630'; ctx.lineWidth = 1;
-      if (tr.art === 'speer' || tr.art === 'reiter') { ctx.beginPath(); ctx.moveTo(x + 3.5, y + 3); ctx.lineTo(x + 3.5, y - 10); ctx.stroke(); }
-      if (tr.art === 'axt') { ctx.beginPath(); ctx.moveTo(x + 3.5, y + 1); ctx.lineTo(x + 4, y - 6); ctx.stroke(); ctx.fillStyle = '#9aa0a6'; ctx.fillRect(x + 3.5, y - 7, 2.5, 2.5); }
+    // Körper: Dreieck
+    ctx.beginPath(); ctx.moveTo(-6.5, -1); ctx.lineTo(6.5, -1); ctx.lineTo(0, -17); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Kopf
+    ctx.fillStyle = tr.art === 'bauer' ? '#d9b98a' : koerper;
+    ctx.beginPath(); ctx.arc(0, -19.5, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (!flieht && tr.art !== 'bauer') { // Helmkante
+      ctx.strokeStyle = hell; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, -19.5, 2.6, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    }
+    if (!flieht) this.zeichen(tr.art, farbe, tinte, hell);
+    ctx.restore();
+  }
+
+  /** Das Zeichen der Truppenart auf dem Körper der Figur. */
+  private zeichen(art: string, farbe: typeof FARBEN.wir, tinte: string, hell: string): void {
+    const { ctx } = this;
+    ctx.lineWidth = 1.3; ctx.strokeStyle = hell; ctx.fillStyle = hell;
+    const linie = (pts: number[]) => { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let k = 2; k < pts.length; k += 2) ctx.lineTo(pts[k], pts[k + 1]); ctx.stroke(); };
+    switch (art) {
+      case 'schild': case 'wache': {
+        ctx.fillStyle = farbe.schild[1]; ctx.strokeStyle = tinte; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(0, -6.5, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = farbe.schild[0]; ctx.beginPath(); ctx.moveTo(0, -6.5); ctx.arc(0, -6.5, 4.6, -Math.PI / 2, 0); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, -6.5); ctx.arc(0, -6.5, 4.6, Math.PI / 2, Math.PI); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#cfc7b0'; ctx.beginPath(); ctx.arc(0, -6.5, 1.2, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'axt':
+        linie([-1, -2, 2, -12]);
+        ctx.beginPath(); ctx.moveTo(1.5, -12); ctx.quadraticCurveTo(6, -12, 5.5, -7.5); ctx.lineTo(2.6, -9.5); ctx.closePath(); ctx.fill();
+        break;
+      case 'bogen': case 'schuetze':
+        ctx.beginPath(); ctx.arc(-1.5, -7.5, 5, -Math.PI / 2.6, Math.PI / 2.6); ctx.stroke();
+        ctx.lineWidth = 0.7; linie([0.4, -12, 0.4, -3]);
+        break;
+      case 'speer': case 'reiter':
+        linie([2.5, -1, 2.5, -15]);
+        ctx.beginPath(); ctx.moveTo(2.5, -18); ctx.lineTo(4.2, -14); ctx.lineTo(0.8, -14); ctx.closePath(); ctx.fill();
+        break;
+      case 'bauer':
+        ctx.strokeStyle = tinte; linie([3, -1, 3, -13]); linie([1.5, -13, 4.5, -13]); linie([1.5, -13, 1.5, -15]); linie([4.5, -13, 4.5, -15]);
+        break;
     }
   }
 }

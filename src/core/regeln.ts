@@ -4,6 +4,7 @@
 import { type Beute, type Daten, ort, VOELKER, weg } from './daten';
 import { weglaengeKm } from './geo';
 import laenderDaten from '../data/laender.json';
+import { an } from './schalter';
 import { leereSaga, sagaPruefen, type SagaStand, sagaZaehlen } from './saga';
 import { istMarkt, kaufen, LAGERPLATZ, wirdAngeboten, lagerBelegt, lejrePreis, type MarktLage, verkaufen } from './handel';
 
@@ -145,7 +146,7 @@ export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
   st.ruhm ??= 0;
   st.saga ??= leereSaga();
   st.rivalen ??= {};
-  for (const v of VOELKER) if (v.id !== d.volk.id) st.rivalen[v.id] ??= { naechste: st.jetzt + d.regeln.rivalen.ersteFahrtNachTagen * TAG, fahrten: 0 };
+  if (an('rivalen')) for (const v of VOELKER) if (v.id !== d.volk.id) st.rivalen[v.id] ??= { naechste: st.jetzt + d.regeln.rivalen.ersteFahrtNachTagen * TAG, fahrten: 0 };
   st.lager ??= {};
   st.markt ??= {};
   for (const s of st.schiffe) {
@@ -286,7 +287,7 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
 
   // Eingenommene Orte liefern je nach Schwerpunkt und zahlen Steuern
   const sw = d.regeln.staedte;
-  const bonus = new Set(beherrschteLaender(st).flatMap((l) => l.orte));
+  const bonus = new Set((an('laender') ? beherrschteLaender(st) : []).flatMap((l) => l.orte));
   for (const [id, b] of Object.entries(st.besitz)) {
     const stark = (ort(d, id).staerke ?? 1) * (bonus.has(id) ? 1 + laenderDaten.ertragBonus : 1);
     const e = sw.ertragProStaerkeProStunde[b.schwerpunkt] as { nahrung?: number; eisen?: number; silber?: number };
@@ -314,7 +315,7 @@ export function vorspulen(d: Daten, st: Spielstand, bis: number): Meldung[] {
 function melden(d: Daten, st: Spielstand, neu: Meldung[]): void {
   st.saga ??= leereSaga();
   for (const m of neu) sagaZaehlen(d, st.saga, m);
-  neu.push(...sagaPruefen(st, st.jetzt));
+  if (an('saga')) neu.push(...sagaPruefen(st, st.jetzt));
   st.meldungen.push(...neu);
   if (st.meldungen.length > 200) st.meldungen.splice(0, st.meldungen.length - 200);
 }
@@ -350,7 +351,7 @@ function warnZeit(d: Daten, b: Besitz): number {
 
 function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
   for (const [id, b] of Object.entries(st.besitz).sort((a, c) => (a[0] < c[0] ? -1 : 1))) {
-    if (!b.gewarnt && warnZeit(d, b) <= st.jetzt && b.naechsterAngriff > st.jetzt) {
+    if (an('warnung') && !b.gewarnt && warnZeit(d, b) <= st.jetzt && b.naechsterAngriff > st.jetzt) {
       b.gewarnt = true;
       neu.push({ zeit: warnZeit(d, b), art: 'warnung', ziel: id, stunden: d.regeln.staedte.warnungStunden });
     }

@@ -442,7 +442,10 @@ function zeigeLejre(): void {
   $('#uebung').addEventListener('click', () => {
     blattSchliessen();
     const st2 = ablage.stand;
-    schlachtStarten({ seed: (st2.seed + st2.wuerfe * 7919 + Date.now()) >>> 0, krieger: 30, hoechstensTrupps: 3, feind: 22, ort: 'kloster', fluss: Date.now() % 2 === 0 }, t('lejre.uebung'), () => {});
+    // Jedes Mal ein anderer Gegner: Klosterwache, Dorf, Stadt oder Franken mit Reitern
+    const arten = ['kloster', 'dorf', 'stadt', 'franken'] as const;
+    const art = arten[Math.floor(Date.now() / 1000) % 4];
+    schlachtStarten({ seed: (st2.seed + st2.wuerfe * 7919 + Date.now()) >>> 0, krieger: art === 'kloster' ? 30 : 40, hoechstensTrupps: 4, feind: art === 'kloster' ? 22 : 30, ort: art, fluss: Date.now() % 2 === 0, staerke: D.volk.kampfStaerke }, t('lejre.uebung'), () => {});
   });
   document.getElementById('ausruesten-schwert')?.addEventListener('click', () => {
     const n = Math.min(ablage.stand.lager.schwerter ?? 0, Math.floor(ablage.stand.leute));
