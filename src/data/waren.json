@@ -17,7 +17,7 @@
     "schwankung": 0.2,
     "periodeTageMin": 6,
     "periodeTageMax": 14,
-    "druckProTeil": 0.002,
+    "druckProTeil": 0.003,
     "druckHalbwertTage": 3,
     "aufschlagKauf": 1.1,
     "abschlagVerkauf": 0.9,

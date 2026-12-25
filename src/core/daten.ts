@@ -56,7 +56,15 @@ export const VOELKER: Volk[] = volkDaten.voelker;
 export function datenFuer(volkId: string): Daten {
   const volk = VOELKER.find((v) => v.id === volkId) ?? VOELKER.find((v) => v.id === volkDaten.standard)!;
   const sitze = new Set(VOELKER.map((v) => v.heimat));
-  const orte = (orteDaten.orte as unknown as Ort[]).map((o): Ort => {
+  // Ein gemeinsamer Faktor für Silber und Waren aller Orte (Gleichgewicht), das Verhältnis der Orte bleibt.
+  // Eisen und Nahrung bleiben, die braucht man für Krieger und Leute.
+  const faktor = regelDaten.pluendern.beuteFaktor ?? 1;
+  const mal = (n: number) => (n > 0 ? Math.max(1, Math.round(n * faktor)) : n);
+  const orte = (orteDaten.orte as unknown as Ort[]).map((roh): Ort => {
+    if (!roh.beute || faktor === 1) return roh;
+    return { ...roh, beute: { ...roh.beute, silber: mal(roh.beute.silber) },
+      beuteWaren: roh.beuteWaren && Object.fromEntries(Object.entries(roh.beuteWaren).map(([w, n]) => [w, mal(n)])) };
+  }).map((o): Ort => {
     if (o.id === volk.heimat) return { id: o.id, name: o.name, lage: o.lage, art: 'heimat' };
     if (!sitze.has(o.id) || o.art !== 'heimat') return o;
     return { ...o, art: 'nachbar', bekannt: 'bekannt.nachbar', handel: o.alsNachbar!.handel, waren: o.alsNachbar!.waren };

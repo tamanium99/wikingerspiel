@@ -29,7 +29,7 @@ export interface Kennzahlen {
   besitz: number; siedlungen: number; titel: number; saga: number; ruhm: number; ereignisse: number; anfuehrer: number;
   tagErsterBesitz: number | null; tagErsterTitel: number | null;
   /** Woher das Silber kam */
-  ausBeute: number; ausSchutzgeld: number; ausSaga: number; ausHandel: number;
+  ausBeute: number; ausWaren: number; ausSchutzgeld: number; ausSaga: number; ausHandel: number;
   tag7: { silber: number; volk: number; schiffe: number; ruhm: number } | null;
   blicke: number;
   /** Gegenangriffe auf eigene Orte: gehalten (auch zurückgeschlagen) und verloren (auch aufgegeben) */
@@ -255,7 +255,7 @@ export function durchspielen(volk: string, seed: number, weise: Spielweise, blic
   const z: Kennzahlen = {
     volk, weise, seed, silber: 0, silberVerdient: 0, leute: 0, krieger: 0, volkGesamt: 0, schiffe: 0, eisen: 0, nahrung: 0,
     siege: 0, knapp: 0, verloren: 0, schiffeVerloren: 0, handel: 0, handelErloes: 0, schutzgeld: 0, besitz: 0, siedlungen: 0, titel: 0,
-    saga: 0, ruhm: 0, ereignisse: 0, anfuehrer: 0, tagErsterBesitz: null, tagErsterTitel: null, ausBeute: 0, ausSchutzgeld: 0, ausSaga: 0, ausHandel: 0, tag7: null, blicke: blicke.length,
+    saga: 0, ruhm: 0, ereignisse: 0, anfuehrer: 0, tagErsterBesitz: null, tagErsterTitel: null, ausBeute: 0, ausWaren: 0, ausSchutzgeld: 0, ausSaga: 0, ausHandel: 0, tag7: null, blicke: blicke.length,
     gehalten: 0, ortVerloren: 0, tag400: null, fuerSchiffe: 0, fuerWall: 0, fuerGefolge: 0, ausEisen: 0, knorr: 0, drache: 0, waelle: 0, gefolge: 0,
   };
   let vorher = vermoegen(st);
@@ -267,7 +267,7 @@ export function durchspielen(volk: string, seed: number, weise: Spielweise, blic
     const neu = vorspulen(d, st, t);
     z.silberVerdient += vermoegen(st) - vorher;
     for (const m of neu) {
-      if (m.art === 'sieg') { z.siege++; z.ausBeute += m.beute.silber; }
+      if (m.art === 'sieg') { z.siege++; z.ausBeute += m.beute.silber; for (const [w, n] of Object.entries(m.waren)) z.ausWaren += n * basis(w); }
       if (m.art === 'saga' || m.art === 'titel') z.ausSaga += m.silber;
       if (m.art === 'knapp') z.knapp++;
       if (m.art === 'totalverlust') { z.verloren++; z.schiffeVerloren++; }
@@ -320,6 +320,12 @@ describe('Durchspielen: 30 Tage je Volk', () => {
         expect(z.titel).toBeGreaterThanOrEqual(1);
         expect(z.volkGesamt).toBeGreaterThan(100);
         expect(z.silberVerdient).toBeGreaterThan(1000);
+        // Gleichgewicht: Fortschritt spürbar, aber Silber bleibt knapp (Ziel: nach 7 Tagen 1500 bis 4000, nach 30 Tagen 5000 bis 20000)
+        expect(z.tag7!.silber).toBeGreaterThan(300);
+        expect(z.tag7!.silber).toBeLessThan(8000);
+        expect(z.silberVerdient).toBeGreaterThan(10_000);
+        expect(z.silberVerdient).toBeLessThan(60_000);
+        expect(z.silber).toBeLessThan(40_000);
         // Mit der empfohlenen Garnison halten die Orte meistens
         if (an('garnisonSicher')) expect(z.gehalten).toBeGreaterThan(z.ortVerloren * 3);
       }
@@ -329,6 +335,9 @@ describe('Durchspielen: 30 Tage je Volk', () => {
         alle.push(z);
         pruefeZahlen(st);
         expect(z.silberVerdient).toBeGreaterThan(0);
+        // Weder reines Plündern noch reiner Handel macht unermesslich reich
+        expect(z.silberVerdient).toBeLessThan(60_000);
+        expect(z.silber).toBeLessThan(45_000);
       }
     });
   }

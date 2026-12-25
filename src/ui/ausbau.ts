@@ -2,8 +2,7 @@
 // dazu der Garnison-Hinweis und die Nahrungswarnung. Rechnen passiert in src/core.
 import { type Daten, ort } from '../core/daten';
 import { artWerte, befestigungKosten, gefolgeMoeglich, gefolgeWartend, kannBefestigen, SCHIFFSARTEN, type Schiffsart, wallSteht } from '../core/ausbau';
-import { ersetzbar, ersetzenErloes, haltChance, hoechstensSchiffe, kannSchiffBauen, nahrungProStunde, type Schiff, sichereGarnison, type Spielstand } from '../core/regeln';
-import { lejrePreis } from '../core/handel';
+import { bevoelkerung, eisenDaheimPreis, ersetzbar, ersetzenErloes, haltChance, hoechstensSchiffe, kannSchiffBauen, nahrungProStunde, type Schiff, sichereGarnison, type Spielstand } from '../core/regeln';
 import { an } from '../core/schalter';
 import { t } from '../i18n/text';
 
@@ -58,10 +57,15 @@ export function silberHtml(d: Daten, st: Spielstand): string {
       <label>${t('gefolge.anzahl')}: <b id="gefolge-zahl">${moeglich}</b>
         <input type="range" id="wahl-gefolge" min="0" max="${moeglich}" value="${moeglich}"></label>
       <button id="gefolge" ${moeglich ? '' : 'disabled'}>${t('knopf.gefolge')}</button>`;
+    // Warum gerade niemand kommt
+    if (!moeglich && gefolgeWartend(d, st) > 0) {
+      const voll = bevoelkerung(st) >= d.regeln.wirtschaft.hoechstensLeute - 0.5;
+      html += `<p class="hinweis">${voll ? t('gefolge.voll', { n: d.regeln.wirtschaft.hoechstensLeute }) : t('gefolge.keinSilber')}</p>`;
+    }
   }
   if (an('eisenDaheim') && st.eisen >= 50) {
     const n = Math.floor(st.eisen / 2);
-    html += `<h3>${t('eisen.titel')}</h3><p>${t('eisen.text', { preis: lejrePreis('eisen') })}</p>
+    html += `<h3>${t('eisen.titel')}</h3><p>${t('eisen.text', { preis: eisenDaheimPreis() })}</p>
       <label>${t('eisen.anzahl')}: <b id="eisen-zahl">${n}</b>
         <input type="range" id="wahl-eisen" min="0" max="${Math.floor(st.eisen)}" step="10" value="${n}"></label>
       <button id="eisen-vk" class="klein">${t('knopf.eisenVerkaufen')}</button>`;

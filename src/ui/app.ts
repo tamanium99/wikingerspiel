@@ -5,7 +5,7 @@ import {
   type Absicht, absichtenFuer, aktuelleBeute, ergaenzen, fahrtDauer, kannHandeln, kriegerAusruesten, losfahren, type Meldung,
   beherrschteLaender, besitzEinstellen, daheimVerkaufen, LAENDER, mindestGarnison, neuesSpiel, ohneKampfHeim, type Plan, type Schwerpunkt, schlachtBeenden, verteidigung, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
 } from '../core/regeln';
-import { heimatSetzen, t } from '../i18n/text';
+import { heimatSetzen, komma, t } from '../i18n/text';
 import { angebot, faktor, kaufpreis, LAGERPLATZ, lagerBelegt, lejrePreis, verkaufspreis, WAREN } from '../core/handel';
 import { type Ablage, alsDateiSichern, ausDateiLaden, laden, speichern, sperren } from '../speicher';
 
@@ -255,7 +255,7 @@ const handelWahl: Record<string, { kaufen: string | null }> = {};
 
 /** Preistafel eines Marktes: was es hier gibt, was hier gefragt ist. */
 function marktTafel(st: Spielstand, id: string): string {
-  const zeile = (w: string, p: number) => `<tr><td>${t('ware.' + w)}</td><td>${p.toFixed(1)}</td></tr>`;
+  const zeile = (w: string, p: number) => `<tr><td>${t('ware.' + w)}</td><td>${komma(p)}</td></tr>`;
   const zuHaben = angebot(D, id);
   const gefragt = WAREN.filter((w) => w !== 'eisen' && faktor(D, id, w) > 1).sort((a, b) => faktor(D, id, b) - faktor(D, id, a));
   let html = `<p class="hinweis">${t('handel.preiseText')}</p><div class="tafeln">`;
@@ -336,7 +336,13 @@ function zeigeOrt(id: string): void {
     gewaehlt[id] = b.dataset.a as Absicht;
     zeigeOrt(id);
   }));
-  verbindeRegler('wahl-mann', 'mann-zahl');
+  verbindeRegler('wahl-mann', 'mann-zahl', (mann) => {
+    // Die Garnison kann nicht größer sein als die Mannschaft (ein paar Mann segeln das Schiff heim)
+    const g = document.querySelector<HTMLInputElement>('#wahl-garnison');
+    if (!g) return;
+    g.max = String(Math.max(Number(g.min), mann - r.schiff.mannschaftMindestens));
+    if (Number(g.value) > Number(g.max)) { g.value = g.max; g.dispatchEvent(new Event('input')); }
+  });
   // Mehr Schiffe, mehr Platz für Männer
   document.querySelectorAll<HTMLInputElement>('#blatt .wahl-flotte').forEach((k) => k.addEventListener('change', () => {
     const n = document.querySelectorAll('#blatt .wahl-flotte:checked').length;
@@ -476,9 +482,9 @@ function zeigeLejre(): void {
   const maxAus = Math.max(0, Math.min(Math.floor(st.leute), Math.floor(st.eisen / (w.eisenProKrieger * D.volk.ausruestungKosten))));
   const html = `<h2>${ort(D, D.heimat).name}</h2>
     <p>${t('ort.heimat.' + D.volk.id)} ${t('lejre.wirtschaft')}<br>
-    <small>${t('lejre.zuwachs', { nahrung: nahrung.toFixed(1), eisen: eisen.toFixed(1), leute: leute.toFixed(1), silber: steuer.toFixed(1) })}</small>
+    <small>${t('lejre.zuwachs', { nahrung: komma(nahrung), eisen: komma(eisen), leute: komma(leute), silber: komma(steuer) })}</small>
     ${siedlungen ? `<br><small>${t('lejre.siedlungen', { liste: siedlungen })}</small>` : ''}
-    <br><small>${t('lejre.ruhm', { ruhm: Math.floor(st.ruhm), krieger: (an('ruhmGrenze') ? Math.min(r.ruhm.zulaufHoechstensProTag, st.ruhm * r.ruhm.kriegerProRuhmProTag) * (st.nahrung > 0 ? 1 : 0) : st.ruhm * r.ruhm.kriegerProRuhmProTag).toFixed(1) })}</small></p>
+    <br><small>${t('lejre.ruhm', { ruhm: Math.floor(st.ruhm), krieger: komma(an('ruhmGrenze') ? Math.min(r.ruhm.zulaufHoechstensProTag, st.ruhm * r.ruhm.kriegerProRuhmProTag) * (st.nahrung > 0 ? 1 : 0) : st.ruhm * r.ruhm.kriegerProRuhmProTag) })}</small></p>
     ${nahrungHinweis(D, st, dauerText)}
     <h3>${t('lejre.ausruesten')}</h3>
     <p>${t('lejre.ausruestenText', { eisen: w.eisenProKrieger * D.volk.ausruestungKosten })}</p>
@@ -706,6 +712,8 @@ function start(): void {
       box.querySelectorAll('button').forEach((x) => x.classList.toggle('an', x === b));
     }));
     box.querySelector('button')!.classList.add('an');
+    // Für automatische Prüfungen im Browser: Fenster direkt öffnen
+    (window as unknown as { spiel: unknown }).spiel = { zeigeOrt, zeigeSiedlung, zeigeLejre, stand: () => ablage.stand, aktualisieren };
   }
 
   // Beim Öffnen nachrechnen, was in der Zwischenzeit passiert ist.

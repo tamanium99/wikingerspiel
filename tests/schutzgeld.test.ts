@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DATEN as D } from '../src/core/daten';
+import { DATEN as D, ort } from '../src/core/daten';
 import { absichtenFuer, fahrtDauer, losfahren, type Meldung, neuesSpiel, type Spielstand, vorspulen } from '../src/core/regeln';
 import { SCHUTZGELD, tributAktiv, WINTERLAGER, winterlager, winterlagerSetzen } from '../src/core/schutzgeld';
 
@@ -32,7 +32,7 @@ describe('Schutzgeld', () => {
     vorspulen(D, st, START + 10 * MIN);
     const m = finde(st, 'schutzgeld')[0] as Extract<Meldung, { art: 'schutzgeld' }>;
     expect(m).toBeTruthy();
-    expect(m.silber).toBe(Math.floor(120 * SCHUTZGELD.zahlungAnteil));
+    expect(m.silber).toBe(Math.floor(ort(D, 'reric').beute!.silber * SCHUTZGELD.zahlungAnteil));
     expect(finde(st, 'heimkehr')[0]).toMatchObject({ mannschaft: 40, ladung: { silber: m.silber } });
     expect(tributAktiv(st, 'reric')).toBeTruthy();
     expect(st.ziele.reric.wachsamkeit).toBeLessThan(D.regeln.pluendern.wachsamkeitProUeberfall);
@@ -57,7 +57,7 @@ describe('Schutzgeld', () => {
     vorspulen(D, st, START + 10 * MIN);
     const ohne = kopie(st);
     const rest = st.tribut!.reric.proStunde * (st.tribut!.reric.bis - st.jetzt) / STD;
-    expect(rest).toBeCloseTo(120 * SCHUTZGELD.tributAnteilProTag * SCHUTZGELD.tributTage, 0);
+    expect(rest).toBeCloseTo(ort(D, 'reric').beute!.silber * SCHUTZGELD.tributAnteilProTag * SCHUTZGELD.tributTage, 0);
     delete ohne.tribut;
     vorspulen(D, st, START + 7 * TAG);
     vorspulen(D, ohne, START + 7 * TAG);

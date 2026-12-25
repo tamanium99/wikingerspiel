@@ -6,7 +6,7 @@ vi.mock('../src/core/schalter', async (echt) => {
 });
 import { DATEN as D, datenFuer } from '../src/core/daten';
 import {
-  bevoelkerung, eisenVerkaufen, ergaenzen, haltChance, hoechstensSchiffe, kannSchiffBauen, losfahren, mindestGarnison, nahrungProStunde, neuesSpiel,
+  bevoelkerung, eisenDaheimPreis, eisenVerkaufen, ergaenzen, haltChance, hoechstensSchiffe, kannSchiffBauen, losfahren, mindestGarnison, nahrungProStunde, neuesSpiel,
   schiffBauen, sichereGarnison, type Spielstand, vorspulen,
 } from '../src/core/regeln';
 import { artWerte, befestigen, gefolgeAnwerben, gefolgeWartend, mauerFaktor, platzFuerLadung, platzFuerMann } from '../src/core/ausbau';
@@ -125,7 +125,7 @@ describe('Eisen, Nahrung, Ruhm', () => {
     const silber = st.silber;
     expect(eisenVerkaufen(st, 600)).toBeNull();
     expect(st.eisen).toBe(400);
-    expect(st.silber).toBeGreaterThan(silber + 600);
+    expect(st.silber).toBe(silber + Math.floor(600 * eisenDaheimPreis()));
     expect(eisenVerkaufen(st, 500)).toBe('fehler.zuWenigEisen');
   });
 

@@ -105,7 +105,7 @@ describe('Plündern', () => {
   });
 
   it('das Schiff fasst 800 Teile, zuerst Silber, dann Eisen, dann Nahrung', () => {
-    const D2 = { ...D, orte: D.orte.map((o) => (o.id === 'dorestad' ? { ...o, verteidigung: 10 } : o)) };
+    const D2 = { ...D, orte: D.orte.map((o) => (o.id === 'dorestad' ? { ...o, verteidigung: 10, beute: { ...o.beute!, silber: 1000 } } : o)) };
     const st = neuesSpiel(D2, START, 3);
     st.fahrten = 1; st.krieger = 40;
     expect(losfahren(D2, st, 1, 'dorestad', 'ueberfall', 40)).toBeNull();
@@ -175,12 +175,14 @@ describe('Handel und Schiffbau', () => {
   });
 
   it('zwei Schiffe als Flotte: doppelt so viele Männer und doppelte Ladung', () => {
-    const st = neuesSpiel(D, START, 1);
+    // Dorestad mit 1000 Silber: ein Schiff fasst 800, zwei fassen alles
+    const D2 = { ...D, orte: D.orte.map((o) => (o.id === 'dorestad' ? { ...o, beute: { ...o.beute!, silber: 1000 } } : o)) };
+    const st = neuesSpiel(D2, START, 1);
     st.fahrten = 1; st.krieger = 80;
     st.schiffe.push({ ...st.schiffe[0], id: 2, name: 'Seewolf' });
-    expect(losfahren(D, st, 1, 'dorestad', 'ueberfall', 80, 0, 0, { begleiter: [2] })).toBeNull();
+    expect(losfahren(D2, st, 1, 'dorestad', 'ueberfall', 80, 0, 0, { begleiter: [2] })).toBeNull();
     expect(st.schiffe[1].zustand).toBe('verband');
-    vorspulen(D, st, START + 4 * TAG);
+    vorspulen(D2, st, START + 4 * TAG);
     const sieg = st.meldungen.find((m) => m.art === 'sieg');
     expect(sieg && sieg.art === 'sieg' && sieg.beute.silber).toBe(1000);
     expect(st.schiffe.every((s) => s.zustand === 'daheim')).toBe(true);
@@ -382,7 +384,9 @@ describe('Länder', () => {
     vorspulen(D, st, START + STD);
     const ohne = neuesSpiel(D, START, 1); ohne.rivalen = {};
     vorspulen(D, ohne, START + STD);
-    // Steuer 1 + Handel 2 Silber pro Stärke (4) und Stunde, mal 1,5 = 18, dazu Kopfsteuer der 50 Mann Garnison = 1,5
-    expect(st.silber - vorher - (ohne.silber - 120)).toBeCloseTo(19.5, 1);
+    // (Steuer + Handel) Silber pro Stärke (4) und Stunde, mal 1,5, dazu Kopfsteuer der 50 Mann Garnison
+    const sw = D.regeln.staedte;
+    const erwartet = (sw.steuerSilberProStaerkeProStunde + sw.ertragProStaerkeProStunde.handel.silber) * 4 * 1.5 + 50 * D.regeln.wirtschaft.steuerSilberProKopfProStunde;
+    expect(st.silber - vorher - (ohne.silber - 120)).toBeCloseTo(erwartet, 1);
   });
 });

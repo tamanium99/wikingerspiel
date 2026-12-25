@@ -12,7 +12,8 @@
     "nahrungVerbrauchProKopfProStunde": 0.15,
     "nahrungLager": 2000,
     "grundEisenProStunde": 4,
-    "eisenProKrieger": 2
+    "eisenProKrieger": 2,
+    "eisenDaheimSilber": 1.0
   },
   "schiff": {
     "hoechstensSchiffe": 4,
@@ -27,6 +28,8 @@
     "ladung": 800
   },
   "pluendern": {
+    "_hinweis": "beuteFaktor: gemeinsamer Faktor auf Silber und Waren aller Orte (Beute, Schutzgeld, Tribut). 1 = Werte aus orte.json.",
+    "beuteFaktor": 0.35,
     "erholungTage": 10,
     "wachsamkeitProUeberfall": 0.4,
     "wachsamkeitAbbauProTag": 0.03,
@@ -60,7 +63,7 @@
   "staedte": {
     "garnisonProStaerke": 8,
     "kostenSilberProStaerke": 150,
-    "steuerSilberProStaerkeProStunde": 1.0,
+    "steuerSilberProStaerkeProStunde": 0.5,
     "ertragProStaerkeProStunde": {
       "landwirtschaft": {
         "nahrung": 2.0
@@ -69,7 +72,7 @@
         "eisen": 0.8
       },
       "handel": {
-        "silber": 2.0
+        "silber": 1.0
       },
       "werft": {
         "silber": 0.4

@@ -4,6 +4,7 @@
 import { type Beute, type Daten, ort, VOELKER, weg } from './daten';
 import { weglaengeKm } from './geo';
 import laenderDaten from '../data/laender.json';
+import regelnRoh from '../data/regeln.json';
 import { an } from './schalter';
 import { fahrtFaktor, naechstesTributEnde, schutzgeldFordern, schutzgeldMoeglich, type SchutzgeldMeldung, type Tribut, tributBrechen, tributeBeenden, tributImZeitraum } from './schutzgeld';
 import { leereSaga, sagaPruefen, type SagaStand, sagaZaehlen } from './saga';
@@ -982,8 +983,13 @@ export function eisenVerkaufen(st: Spielstand, menge: number): string | null {
   if (menge <= 0) return 'fehler.keineAnzahl';
   if (menge > Math.floor(st.eisen)) return 'fehler.zuWenigEisen';
   st.eisen -= menge;
-  st.silber += Math.floor(menge * lejrePreis('eisen'));
+  st.silber += Math.floor(menge * eisenDaheimPreis());
   return null;
+}
+
+/** Silber pro Eisen beim Verkauf daheim (regeln.json wirtschaft.eisenDaheimSilber, sonst der kleine Markt daheim). */
+export function eisenDaheimPreis(): number {
+  return (regelnRoh.wirtschaft as { eisenDaheimSilber?: number }).eisenDaheimSilber ?? lejrePreis('eisen');
 }
 
 /** Wie sich die Nahrung gerade je Stunde ändert (wie in wirtschaften, ohne Wachstum mitzuzählen). */

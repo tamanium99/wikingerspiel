@@ -392,7 +392,8 @@ export class SchlachtAnsicht {
       const l = this.s.trupps.filter((x) => x.seite === seite);
       const start = Math.round(l.reduce((a, x) => a + x.start, 0));
       const steht = Math.round(l.filter((x) => x.zustand === 'kaempft').reduce((a, x) => a + x.mann, 0));
-      const weg = Math.round(l.filter((x) => x.zustand === 'flieht' || x.zustand === 'gerettet').reduce((a, x) => a + x.mann, 0));
+      // Erst alle zusammen runden, dann passen Tafel und Satz darunter zusammen (wie ueberlebende)
+      const weg = Math.max(0, Math.round(l.reduce((a, x) => a + x.mann, 0)) - steht);
       return { start, steht, weg, tot: Math.max(0, start - steht - weg) };
     };
     const w = zahlen('wir'), f = zahlen('feind');

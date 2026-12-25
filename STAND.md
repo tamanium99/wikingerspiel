@@ -46,8 +46,14 @@ Noch nicht online. Alles liegt auf dem Zweig `claude/project-thread-tdu6hv`. Die
 - Gefolgsleute (`gefolge`): Krieger mit eigenen Waffen für 60 Silber, höchstens 15 warten, 6 neue am Tag, nur bis zur Grenze von 400 Leuten.
 - Garnison (`garnisonSicher`): Mindestens 8 je Stärke oder 40 % der Verteidigung. Beim Einnehmen steht „sicher ab etwa N Mann“ und die Chance in Prozent, der Regler beginnt bei der Empfehlung. Im eigenen Ort steht die Chance für den nächsten Angriff.
 - Ruhm (`ruhmGrenze`): höchstens 10 freie Krieger am Tag, und nur, solange es Nahrung gibt.
-- Eisen daheim verkaufen (`eisenDaheim`, 1,7 Silber pro Teil). Warnung in der Heimat, wenn die Nahrung abnimmt.
+- Eisen daheim verkaufen (`eisenDaheim`, 1 Silber pro Teil, Wert `wirtschaft.eisenDaheimSilber`). Warnung in der Heimat, wenn die Nahrung abnimmt.
 - Einstiegs-Hinweise erscheinen erst nach der Volkswahl.
+
+**Gleichgewicht** (26.12., alles in json, leicht zurückzudrehen)
+- Beute und Schutzgeld: alle Orte haben nur noch ein gutes Drittel Silber und Waren (`pluendern.beuteFaktor` 0,35 in regeln.json, 1 = alte Werte). Eisen und Nahrung bleiben.
+- Eigene Orte: Handel 1 statt 2, Ortssteuer 0,5 statt 1 Silber pro Stärke und Stunde.
+- Handel: Wer viel auf einmal kauft oder verkauft, drückt den Preis stärker (`druckProTeil` 0,003 statt 0,002 in waren.json).
+- Ergebnis im Probelauf (30 Tage): nach 7 Tagen etwa 1.100 bis 3.100 Silber, nach 30 Tagen etwa 200 bis 27.000 (meist 6.000 bis 19.000), vorher 7.500 bis 80.000.
 
 ## Fehlt oder offen
 - Kämpfer gestalten: Die Figuren in der Schlacht sind noch klein und einfach.
