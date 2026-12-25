@@ -565,14 +565,13 @@ function zeigeBericht(meldungen: Meldung[], titel: string, zusatz = ''): void {
     speichern(ablage);
   });
   $('#neu').addEventListener('click', () => {
-    if (!confirm(t('frage.neuesSpiel'))) return;
     zeigeVolkWahl(true);
   });
 }
 
 /** Volk wählen: beim ersten Start und bei jedem neuen Spiel. */
 function zeigeVolkWahl(neu: boolean): void {
-  const html = `<h2>${t('volk.titel')}</h2><p>${t('volk.text')}</p>
+  const html = `<h2>${t('volk.titel')}</h2>${neu ? `<p class="fehler">${t('frage.neuesSpiel')}</p>` : ''}<p>${t('volk.text')}</p>
     ${VOELKER.map((v) => `<div class="volk"><h3>${v.name}</h3><p>${t(v.beschreibung)}</p>
       <button class="volk-wahl" data-volk="${v.id}">${t('volk.waehlen', { volk: v.name })}</button></div>`).join('')}`;
   blattOeffnen(html, () => {});

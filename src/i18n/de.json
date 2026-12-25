@@ -65,7 +65,7 @@
   "zeit.sek": "unter 1 Min",
   "test.titel": "Testmodus",
   "test.tempo": "Tempo",
-  "frage.neuesSpiel": "Wirklich neu anfangen? Der jetzige Spielstand geht verloren.",
+  "frage.neuesSpiel": "Achtung: Mit einem neuen Spiel geht der jetzige Spielstand verloren. Schließe das Fenster, wenn du weiterspielen willst.",
   "gesichert": "Spielstand als Datei gesichert.",
   "geladen": "Spielstand geladen.",
   "start.hinweis": "Tippe auf der Karte auf {ziel}, um deine erste Fahrt zu starten.",
