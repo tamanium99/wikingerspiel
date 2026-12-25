@@ -3,6 +3,7 @@
 // nach langer Abwesenheit genau dasselbe ergibt wie das Zuschauen.
 import { type Beute, type Daten, ort, weg } from './daten';
 import { weglaengeKm } from './geo';
+import { leereSaga, sagaPruefen, type SagaStand, sagaZaehlen } from './saga';
 import { istMarkt, kaufen, LAGERPLATZ, wirdAngeboten, lagerBelegt, lejrePreis, type MarktLage, verkaufen } from './handel';
 
 const STUNDE = 3_600_000;
@@ -58,7 +59,8 @@ export type Meldung =
   | { zeit: number; art: 'verstaerkt'; schiff: string; ziel: string; mann: number }
   | { zeit: number; art: 'angriff'; ziel: string; angreifer: number; ausgang: 'gehalten' | 'zurueckgeschlagen' | 'verloren' | 'aufgegeben'; verluste: number; heim: number; beute: number }
   | { zeit: number; art: 'abgebrochen'; schiff: string; ziel: string }
-  | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean };
+  | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean }
+  | { zeit: number; art: 'saga'; aufgabe: string; silber: number };
 
 export type Schwerpunkt = 'landwirtschaft' | 'eisen' | 'handel' | 'werft';
 export type Plan = 'halten' | 'ausfallen' | 'aufgeben';
@@ -100,6 +102,8 @@ export interface Spielstand {
   /** Wie stark zuletzt an den Märkten gekauft und verkauft wurde */
   markt: MarktLage;
   fahrten: number;
+  /** Taten der Saga */
+  saga?: SagaStand;
   naechsteSchiffNr: number;
   meldungen: Meldung[];
 }
@@ -120,6 +124,7 @@ export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
   st.siedlungen ??= {};
   st.besitz ??= {};
   st.ruhm ??= 0;
+  st.saga ??= leereSaga();
   st.lager ??= {};
   st.markt ??= {};
   for (const s of st.schiffe) {
@@ -278,9 +283,17 @@ export function vorspulen(d: Daten, st: Spielstand, bis: number): Meldung[] {
     ereignisseAbarbeiten(d, st, neu);
   }
   ereignisseAbarbeiten(d, st, neu);
+  melden(d, st, neu);
+  return neu;
+}
+
+/** Neue Meldungen ablegen, für die Saga mitzählen und deren Lohn auszahlen. */
+function melden(d: Daten, st: Spielstand, neu: Meldung[]): void {
+  st.saga ??= leereSaga();
+  for (const m of neu) sagaZaehlen(d, st.saga, m);
+  neu.push(...sagaPruefen(st, st.jetzt));
   st.meldungen.push(...neu);
   if (st.meldungen.length > 200) st.meldungen.splice(0, st.meldungen.length - 200);
-  return neu;
 }
 
 function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
@@ -381,7 +394,7 @@ export function schlachtBeenden(d: Daten, st: Spielstand, schiffId: number, sieg
   // Ab jetzt läuft die Heimfahrt
   s.auftrag.ankunft = st.jetzt;
   ueberfallAuswerten(d, st, s, neu, st.jetzt, ausgang);
-  st.meldungen.push(...neu);
+  melden(d, st, neu);
   return neu;
 }
 

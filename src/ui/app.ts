@@ -12,6 +12,7 @@ import { type Ablage, alsDateiSichern, ausDateiLaden, laden, speichern, sperren 
 import { Karte, type OrtBild, type SchiffAnzeige } from './karte';
 import { type Aufstellung, schlachtAufstellen, schlachtWeiter, ueberlebende } from '../core/schlacht';
 import { SchlachtAnsicht } from './schlacht';
+import { type Aufgabe, AUFGABEN, fortschritt, offeneAufgaben } from '../core/saga';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const TESTMODUS = new URLSearchParams(location.search).has('test');
@@ -87,6 +88,7 @@ function meldungText(m: Meldung): string {
     case 'bereit': return t('meldung.bereit', { schiff: m.schiff, ziel: name(m.ziel) });
     case 'abgebrochen': return t('meldung.abgebrochen', { schiff: m.schiff, ziel: name(m.ziel) });
     case 'siedlung': return t(m.neu ? 'meldung.siedlungNeu' : 'meldung.siedlungMehr', { schiff: m.schiff, ziel: name(m.ziel), siedler: m.siedler });
+    case 'saga': return t('meldung.saga', { titel: t('saga.' + m.aufgabe).split(':')[0], silber: m.silber });
   }
 }
 
@@ -362,6 +364,13 @@ function zeigeSiedlung(id: string): void {
   });
 }
 
+function sagaTafel(st: Spielstand): string {
+  const offen = offeneAufgaben(st);
+  const zeile = (a: Aufgabe) => `<li>${t('saga.' + a.id)} <small>(${t('saga.stand', { ist: Math.min(a.wert, fortschritt(st, a)), soll: a.wert })}, ${t('saga.lohn', { silber: a.lohn })})</small></li>`;
+  return `<h3>${t('saga.titel')}</h3><p class="hinweis">${t('saga.text')} ${t('saga.erledigt', { n: st.saga!.erledigt.length, alle: AUFGABEN.length })}</p>
+    ${offen.length ? `<ul class="saga">${offen.map(zeile).join('')}</ul>` : `<p>${t('saga.fertig')}</p>`}`;
+}
+
 function zeigeLejre(): void {
   const st = ablage.stand;
   const w = r.wirtschaft, k = r.schiff.kosten;
@@ -384,6 +393,7 @@ function zeigeLejre(): void {
       <input type="range" id="wahl-aus" min="0" max="${maxAus}" value="${Math.min(maxAus, 5)}"></label>
     <button id="ausruesten" ${maxAus ? '' : 'disabled'}>${t('knopf.ausruesten')}</button>
     ${st.lager.schwerter ? `<button id="ausruesten-schwert" class="klein">${t('knopf.ausruestenSchwert', { n: Math.min(st.lager.schwerter, Math.floor(st.leute)) })}</button>` : ''}
+    ${sagaTafel(st)}
     <h3>${t('lager.titel', { belegt: lagerBelegt(st.lager), platz: LAGERPLATZ })}</h3>
     ${Object.keys(st.lager).length ? `<table class="tafel lager">${Object.entries(st.lager).map(([w, n]) => `<tr><td>${Math.floor(n)} ${t('ware.' + w)}</td>
       <td><button class="klein daheim-vk" data-ware="${w}">${t('knopf.daheimVerkaufen', { preis: lejrePreis(w) })}</button></td></tr>`).join('')}</table>

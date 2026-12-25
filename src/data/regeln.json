@@ -7,7 +7,7 @@
   "wirtschaft": {
     "grundwachstumLeuteProStunde": 1,
     "hoechstensLeute": 400,
-    "steuerSilberProKopfProStunde": 0.1,
+    "steuerSilberProKopfProStunde": 0.03,
     "nahrungProBauerProStunde": 0.3,
     "nahrungVerbrauchProKopfProStunde": 0.15,
     "nahrungLager": 2000,

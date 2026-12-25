@@ -37,7 +37,10 @@ describe('Nachrechnen der Abwesenheit', () => {
     for (let t = START; t <= START + 3 * TAG; t += 7 * MIN + 13_000) vorspulen(D, b, t);
     vorspulen(D, b, START + 3 * TAG);
     for (const k of ['leute', 'krieger', 'nahrung', 'eisen', 'silber'] as const) expect(b[k]).toBeCloseTo(a[k], 3);
-    expect(b.meldungen).toEqual(a.meldungen);
+    // Saga-Taten werden beim Nachsehen bemerkt, ihr Zeitpunkt hängt davon ab; der Rest muss gleich sein
+    const ohneSaga = (x: Spielstand) => x.meldungen.filter((m) => m.art !== 'saga');
+    expect(ohneSaga(b)).toEqual(ohneSaga(a));
+    expect(b.saga).toEqual(a.saga);
     expect(b.schiffe).toEqual(a.schiffe);
   });
 
@@ -79,7 +82,7 @@ describe('Plündern', () => {
     expect(schaetzung(st, 'hamburg').schaetzung).toBe('unbekannt');
     expect(losfahren(D, st, 1, 'hamburg', 'kundschaft', 3)).toBeNull();
     vorspulen(D, st, START + 2 * TAG);
-    expect(st.meldungen.map((m) => m.art)).toEqual(['kundschaft', 'heimkehr']);
+    expect(st.meldungen.map((m) => m.art)).toEqual(['kundschaft', 'heimkehr', 'saga']);
     expect(st.krieger).toBe(30);
     expect(schaetzung(st, 'hamburg').schaetzung).toBe('mittel');
     expect(schaetzung(st, 'hamburg').alterMs).toBeGreaterThan(TAG);
@@ -133,8 +136,8 @@ describe('Steuern', () => {
     const st = neuesSpiel(D, START, 1);
     const vorher = st.silber;
     vorspulen(D, st, START + 24 * STD);
-    // 70 Leute am Anfang, 0,1 Silber pro Kopf und Stunde: mindestens 168 Silber am Tag
-    expect(st.silber - vorher).toBeGreaterThan(168);
+    // 70 Leute am Anfang, 0,03 Silber pro Kopf und Stunde: mindestens 50 Silber am Tag
+    expect(st.silber - vorher).toBeGreaterThan(50);
   });
 });
 
@@ -313,7 +316,10 @@ describe('Orte einnehmen', () => {
     // An der Grenze von 400 Leuten kann sich die Aufteilung Leute/Krieger leicht verschieben, die Summe nicht
     expect(b.leute + b.krieger).toBeCloseTo(a.leute + a.krieger, 3);
     for (const k of ['nahrung', 'eisen', 'silber'] as const) expect(b[k]).toBeCloseTo(a[k], 2);
-    expect(b.meldungen).toEqual(a.meldungen);
+    // Saga-Taten werden beim Nachsehen bemerkt, ihr Zeitpunkt hängt davon ab; der Rest muss gleich sein
+    const ohneSaga = (x: Spielstand) => x.meldungen.filter((m) => m.art !== 'saga');
+    expect(ohneSaga(b)).toEqual(ohneSaga(a));
+    expect(b.saga).toEqual(a.saga);
   });
 });
 
@@ -333,5 +339,16 @@ describe('Norweger und Schweden', () => {
   it('als Norweger kann man in Lejre handeln', () => {
     const d = datenFuer('norweger');
     expect(absichtenFuer(d, 'lejre', neuesSpiel(d, START, 1))).toEqual(['handel']);
+  });
+});
+
+describe('Saga', () => {
+  it('der erste Sieg wird belohnt, danach rücken neue Taten nach', () => {
+    const st = neuesSpiel(D, START, 1);
+    expect(losfahren(D, st, 1, 'reric', 'ueberfall', 30)).toBeNull();
+    vorspulen(D, st, START + 2 * STD);
+    const tat = st.meldungen.find((m) => m.art === 'saga');
+    expect(tat && tat.art === 'saga' && tat.aufgabe).toBe('ersteBeute');
+    expect(st.saga!.erledigt).toEqual(['ersteBeute']);
   });
 });
