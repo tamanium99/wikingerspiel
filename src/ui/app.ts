@@ -89,6 +89,7 @@ function meldungText(m: Meldung): string {
     case 'abgebrochen': return t('meldung.abgebrochen', { schiff: m.schiff, ziel: name(m.ziel) });
     case 'siedlung': return t(m.neu ? 'meldung.siedlungNeu' : 'meldung.siedlungMehr', { schiff: m.schiff, ziel: name(m.ziel), siedler: m.siedler });
     case 'rivale': return t('meldung.rivale', { volk: VOELKER.find((v) => v.id === m.volk)?.name ?? '', ziel: name(m.ziel) });
+    case 'warnung': return t('meldung.warnung', { ziel: name(m.ziel), stunden: m.stunden });
     case 'land': return t('meldung.land', { land: LAENDER.find((l) => l.id === m.land)?.name ?? '' });
     case 'saga': return t('meldung.saga', { titel: t('saga.' + m.aufgabe).split(':')[0], silber: m.silber });
   }

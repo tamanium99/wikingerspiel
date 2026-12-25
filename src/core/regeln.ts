@@ -63,7 +63,8 @@ export type Meldung =
   | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean }
   | { zeit: number; art: 'saga'; aufgabe: string; silber: number }
   | { zeit: number; art: 'rivale'; volk: string; ziel: string }
-  | { zeit: number; art: 'land'; land: string };
+  | { zeit: number; art: 'land'; land: string }
+  | { zeit: number; art: 'warnung'; ziel: string; stunden: number };
 
 export interface Land { id: string; name: string; orte: string[] }
 export const LAENDER: Land[] = laenderDaten.laender;
@@ -87,6 +88,8 @@ export interface Besitz {
   /** Ab diesem Anteil Verluste zieht sich die Garnison zurück (0..1) */
   verlustgrenze: number;
   naechsterAngriff: number;
+  /** Späher haben den nächsten Angriff schon gemeldet */
+  gewarnt?: boolean;
 }
 
 /** Eine eigene Siedlung auf freiem Land (Färöer, Island, Dublin). */
@@ -231,14 +234,14 @@ function wuerfeln(st: Spielstand): number {
 
 // ---------- Vorspulen ----------
 
-function naechstesEreignis(st: Spielstand): number {
+function naechstesEreignis(d: Daten, st: Spielstand): number {
   let t = Infinity;
   for (const s of st.schiffe) {
     if (s.zustand === 'hinfahrt' && s.auftrag) t = Math.min(t, s.auftrag.ankunft);
     if (s.zustand === 'heimfahrt') t = Math.min(t, s.heimkehr);
     if (s.zustand === 'imBau') t = Math.min(t, s.bauFertig);
   }
-  for (const b of Object.values(st.besitz ?? {})) t = Math.min(t, b.naechsterAngriff);
+  for (const b of Object.values(st.besitz ?? {})) t = Math.min(t, b.naechsterAngriff, b.gewarnt ? Infinity : warnZeit(d, b));
   for (const rv of Object.values(st.rivalen ?? {})) t = Math.min(t, rv.naechste);
   return t;
 }
@@ -297,7 +300,7 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
 export function vorspulen(d: Daten, st: Spielstand, bis: number): Meldung[] {
   const neu: Meldung[] = [];
   while (st.jetzt < bis) {
-    const ziel = Math.min(bis, naechstesEreignis(st), st.jetzt + SCHRITT);
+    const ziel = Math.min(bis, naechstesEreignis(d, st), st.jetzt + SCHRITT);
     wirtschaften(d, st, ziel - st.jetzt);
     st.jetzt = ziel;
     ereignisseAbarbeiten(d, st, neu);
@@ -341,7 +344,17 @@ function rivaleFaehrt(d: Daten, st: Spielstand, volkId: string, neu: Meldung[]):
   rv.naechste = zeit + (rr.abstandTageMin + (rr.abstandTageMax - rr.abstandTageMin) * wuerfeln(st)) * TAG;
 }
 
+function warnZeit(d: Daten, b: Besitz): number {
+  return b.naechsterAngriff - d.regeln.staedte.warnungStunden * 3_600_000;
+}
+
 function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
+  for (const [id, b] of Object.entries(st.besitz).sort((a, c) => (a[0] < c[0] ? -1 : 1))) {
+    if (!b.gewarnt && warnZeit(d, b) <= st.jetzt && b.naechsterAngriff > st.jetzt) {
+      b.gewarnt = true;
+      neu.push({ zeit: warnZeit(d, b), art: 'warnung', ziel: id, stunden: d.regeln.staedte.warnungStunden });
+    }
+  }
   for (;;) {
     const rivale = Object.entries(st.rivalen ?? {}).filter(([, rv]) => rv.naechste <= st.jetzt).sort((a, b) => a[1].naechste - b[1].naechste || (a[0] < b[0] ? -1 : 1))[0];
     if (!rivale) break;
@@ -635,6 +648,7 @@ function gegenangriff(d: Daten, st: Spielstand, zielId: string, neu: Meldung[]):
     const beute = ausfall ? angreifer * sw.ausfallBeuteProAngreifer : 0;
     st.silber += beute;
     b.naechsterAngriff = zeit + angriffAbstand(d, st) * (ausfall ? sw.ausfallPauseFaktor : 1);
+    b.gewarnt = false;
     neu.push({ zeit, art: 'angriff', ziel: zielId, angreifer, ausgang: ausfall ? 'zurueckgeschlagen' : 'gehalten', verluste, heim: 0, beute });
     if (b.garnison < 1) verlieren(0, 'verloren');
     return;

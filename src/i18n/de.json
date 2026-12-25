@@ -300,5 +300,6 @@
   "land.text": "Wer alle wichtigen Städte eines Landes hält, beherrscht es. Dann bringen sie die Hälfte mehr.",
   "land.beherrscht": "Du beherrschst: {liste}.",
   "land.gehoert": "Land {land}: wer {orte} hält, beherrscht es.",
-  "saga.koenig": "Herr eines Landes: Beherrsche ein ganzes Land."
+  "saga.koenig": "Herr eines Landes: Beherrsche ein ganzes Land.",
+  "meldung.warnung": "Späher melden: Ein Heer zieht gegen {ziel}. In etwa {stunden} Stunden greift es an. Jetzt noch Männer schicken?"
 }

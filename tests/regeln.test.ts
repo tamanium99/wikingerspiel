@@ -303,6 +303,7 @@ describe('Orte einnehmen', () => {
     expect(st.meldungen.some((m) => m.art === 'eingenommen')).toBe(true);
     vorspulen(D, st, START + 20 * TAG);
     expect(st.meldungen.some((m) => m.art === 'angriff')).toBe(true);
+    expect(st.meldungen.some((m) => m.art === 'warnung')).toBe(true);
   });
 
   it('mit eingenommenem Ort ergibt ein großer Sprung dasselbe wie viele kleine Schritte', async () => {

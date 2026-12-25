@@ -84,7 +84,8 @@
     "ausfallBeuteProAngreifer": 5,
     "ausfallPauseFaktor": 2,
     "zufallSpanne": 0.15,
-    "schiffeProWerft": 1
+    "schiffeProWerft": 1,
+    "warnungStunden": 6
   },
   "schlacht": {
     "truppsGrund": 3,
