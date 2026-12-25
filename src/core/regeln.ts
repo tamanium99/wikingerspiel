@@ -10,7 +10,9 @@ const TAG = 24 * STUNDE;
 const SCHRITT = 10 * 60_000; // höchstens 10 Minuten am Stück rechnen
 
 export type Auftrag =
-  | { art: 'ueberfall' | 'kundschaft'; ziel: string; abfahrt: number; ankunft: number; dauer: number; /** Schlacht selbst führen: Schiff wartet am Ziel */ selbst?: boolean }
+  | { art: 'ueberfall' | 'kundschaft'; ziel: string; abfahrt: number; ankunft: number; dauer: number; /** Schlacht selbst führen: Schiff wartet am Ziel */ selbst?: boolean;
+      /** Ort nach dem Sieg einnehmen und so viele Männer als Garnison lassen */ garnison?: number }
+  | { art: 'verstaerken'; ziel: string; abfahrt: number; ankunft: number; dauer: number }
   | { art: 'handel'; ziel: string; abfahrt: number; ankunft: number; dauer: number; silber: number;
       /** Waren aus dem Lager, die dort verkauft werden */ verkaufen: Record<string, number>;
       /** Ware, die dort für das Silber gekauft wird (oder keine) */ kaufen: string | null }
@@ -49,8 +51,25 @@ export type Meldung =
   | { zeit: number; art: 'heimkehr'; schiff: string; mannschaft: number; ladung: Beute; waren: Record<string, number>; verkauftDaheim: number }
   | { zeit: number; art: 'schiffFertig'; schiff: string }
   | { zeit: number; art: 'bereit'; schiff: string; ziel: string }
+  | { zeit: number; art: 'eingenommen'; ziel: string; garnison: number }
+  | { zeit: number; art: 'zuWenigFuerGarnison'; ziel: string }
+  | { zeit: number; art: 'verstaerkt'; schiff: string; ziel: string; mann: number }
+  | { zeit: number; art: 'angriff'; ziel: string; angreifer: number; ausgang: 'gehalten' | 'zurueckgeschlagen' | 'verloren' | 'aufgegeben'; verluste: number; heim: number; beute: number }
   | { zeit: number; art: 'abgebrochen'; schiff: string; ziel: string }
   | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean };
+
+export type Schwerpunkt = 'landwirtschaft' | 'eisen' | 'handel' | 'werft';
+export type Plan = 'halten' | 'ausfallen' | 'aufgeben';
+
+/** Ein eingenommener Ort mit Garnison. */
+export interface Besitz {
+  garnison: number;
+  schwerpunkt: Schwerpunkt;
+  plan: Plan;
+  /** Ab diesem Anteil Verluste zieht sich die Garnison zurück (0..1) */
+  verlustgrenze: number;
+  naechsterAngriff: number;
+}
 
 /** Eine eigene Siedlung auf freiem Land (Färöer, Island, Dublin). */
 export interface Siedlung { leute: number }
@@ -68,6 +87,8 @@ export interface Spielstand {
   schiffe: Schiff[];
   ziele: Record<string, ZielZustand>;
   siedlungen: Record<string, Siedlung>;
+  /** Eingenommene Orte */
+  besitz: Record<string, Besitz>;
   /** Wie bekannt der Häuptling ist. Lockt freiwillige Krieger an. */
   ruhm: number;
   /** Waren im Lager in Lejre */
@@ -85,7 +106,7 @@ export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.rando
     version: 2, seed, wuerfe: 0, jetzt,
     leute: s.leute, krieger: s.krieger, nahrung: s.nahrung, eisen: s.eisen, silber: s.silber,
     schiffe: [leeresSchiff(1, d.volk.schiffsnamen[0], 'daheim')],
-    ziele: {}, siedlungen: {}, ruhm: 0, lager: {}, markt: {}, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
+    ziele: {}, siedlungen: {}, besitz: {}, ruhm: 0, lager: {}, markt: {}, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
   };
   return ergaenzen(d, st);
 }
@@ -93,6 +114,7 @@ export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.rando
 /** Ergänzt einen älteren Spielstand um neue Orte und Siedlungen, damit er weiterläuft. */
 export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
   st.siedlungen ??= {};
+  st.besitz ??= {};
   st.ruhm ??= 0;
   st.lager ??= {};
   st.markt ??= {};
@@ -164,8 +186,11 @@ function mannschaftUnterwegs(st: Spielstand): number {
     return a + s.mannschaft + siedler;
   }, 0);
 }
+function garnisonen(st: Spielstand): number {
+  return Object.values(st.besitz ?? {}).reduce((a, b) => a + b.garnison, 0);
+}
 export function bevoelkerung(st: Spielstand): number {
-  return st.leute + st.krieger + mannschaftUnterwegs(st);
+  return st.leute + st.krieger + mannschaftUnterwegs(st) + garnisonen(st);
 }
 
 // ---------- Zufall (immer gleich bei gleichem Spielstand) ----------
@@ -186,6 +211,7 @@ function naechstesEreignis(st: Spielstand): number {
     if (s.zustand === 'heimfahrt') t = Math.min(t, s.heimkehr);
     if (s.zustand === 'imBau') t = Math.min(t, s.bauFertig);
   }
+  for (const b of Object.values(st.besitz ?? {})) t = Math.min(t, b.naechsterAngriff);
   return t;
 }
 
@@ -226,6 +252,16 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
     st.eisen += mittel * (ort(d, id).eisenProKopf ?? 0) * h;
     sd.leute += mehr;
   }
+
+  // Eingenommene Orte liefern je nach Schwerpunkt und zahlen Steuern
+  const sw = d.regeln.staedte;
+  for (const [id, b] of Object.entries(st.besitz)) {
+    const stark = ort(d, id).staerke ?? 1;
+    const e = sw.ertragProStaerkeProStunde[b.schwerpunkt] as { nahrung?: number; eisen?: number; silber?: number };
+    st.nahrung = Math.min(w.nahrungLager, st.nahrung + (e.nahrung ?? 0) * stark * h);
+    st.eisen += (e.eisen ?? 0) * stark * h;
+    st.silber += ((e.silber ?? 0) + sw.steuerSilberProStaerkeProStunde) * stark * h;
+  }
 }
 
 /** Rechnet den Spielstand bis zum Zeitpunkt "bis" weiter. Gibt die neuen Meldungen zurück. */
@@ -245,6 +281,11 @@ export function vorspulen(d: Daten, st: Spielstand, bis: number): Meldung[] {
 
 function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
   for (;;) {
+    const faellig = Object.entries(st.besitz).filter(([, b]) => b.naechsterAngriff <= st.jetzt).sort((a, b) => a[1].naechsterAngriff - b[1].naechsterAngriff || (a[0] < b[0] ? -1 : 1))[0];
+    if (!faellig) break;
+    gegenangriff(d, st, faellig[0], neu);
+  }
+  for (;;) {
     const s = st.schiffe
       .filter((x) =>
         (x.zustand === 'hinfahrt' && x.auftrag!.ankunft <= st.jetzt) ||
@@ -263,6 +304,8 @@ function ereignisseAbarbeiten(d: Daten, st: Spielstand, neu: Meldung[]): void {
       neu.push({ zeit: s.auftrag!.ankunft, art: 'bereit', schiff: s.name, ziel: s.auftrag!.ziel });
     } else if (s.auftrag!.art === 'ueberfall') {
       ueberfallen(d, st, s, neu);
+    } else if (s.auftrag!.art === 'verstaerken') {
+      verstaerken(d, st, s, neu);
     } else if (s.auftrag!.art === 'siedeln') {
       siedeln(d, st, s, neu);
     } else if (s.auftrag!.art === 'kundschaft') {
@@ -373,6 +416,7 @@ function ueberfallAuswerten(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[],
     genommen = gesamt > 0 ? (silber + eisen + nahrung + warenGenommen) / gesamt : beuteAnteil;
     neu.push({ zeit, art: 'sieg', schiff: s.name, ziel: a.ziel, verluste, beute: { ...s.ladung }, waren: { ...waren } });
     st.ruhm += (ort(d, a.ziel).staerke ?? 1) * d.regeln.ruhm.proStaerkeBeiSieg + silber * d.regeln.ruhm.proSilberBeute;
+    if (a.art === 'ueberfall' && a.garnison) einnehmen(d, st, s, a.ziel, a.garnison, zeit, neu);
     zurueckSchicken(s);
   } else if (ausgang.art === 'knapp') {
     const verluste = Math.min(s.mannschaft, ausgang.verluste);
@@ -443,18 +487,108 @@ function siedeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
   zurueckSchicken(s);
 }
 
+// ---------- Eingenommene Orte ----------
+
+export function mindestGarnison(d: Daten, zielId: string): number {
+  return d.regeln.staedte.garnisonProStaerke * (ort(d, zielId).staerke ?? 1);
+}
+
+export function kannEinnehmen(d: Daten, zielId: string): boolean {
+  const o = ort(d, zielId);
+  return o.art === 'ort' && o.kampf !== 'kloster';
+}
+
+function angriffAbstand(d: Daten, st: Spielstand): number {
+  const sw = d.regeln.staedte;
+  return (sw.angriffAbstandTageMin + (sw.angriffAbstandTageMax - sw.angriffAbstandTageMin) * wuerfeln(st)) * TAG;
+}
+
+function einnehmen(d: Daten, st: Spielstand, s: Schiff, zielId: string, wunsch: number, zeit: number, neu: Meldung[]): void {
+  const min = mindestGarnison(d, zielId);
+  const garnison = Math.min(wunsch, s.mannschaft - d.regeln.schiff.mannschaftMindestens);
+  if (garnison < min) { neu.push({ zeit, art: 'zuWenigFuerGarnison', ziel: zielId }); return; }
+  s.mannschaft -= garnison;
+  st.besitz[zielId] = { garnison, schwerpunkt: 'landwirtschaft', plan: 'halten', verlustgrenze: 0.5, naechsterAngriff: zeit + angriffAbstand(d, st) };
+  st.ruhm += (ort(d, zielId).staerke ?? 1) * d.regeln.ruhm.proStaerkeBeiSieg;
+  neu.push({ zeit, art: 'eingenommen', ziel: zielId, garnison });
+}
+
+function verstaerken(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
+  const a = s.auftrag!;
+  const b = st.besitz[a.ziel];
+  const bleiben = b ? Math.max(0, s.mannschaft - d.regeln.schiff.mannschaftMindestens) : 0;
+  if (b) b.garnison += bleiben;
+  s.mannschaft -= bleiben;
+  neu.push({ zeit: a.ankunft, art: 'verstaerkt', schiff: s.name, ziel: a.ziel, mann: bleiben });
+  zurueckSchicken(s);
+}
+
+/** Der Feind will einen eingenommenen Ort zurück. Die Garnison kämpft nach ihrem Plan. */
+function gegenangriff(d: Daten, st: Spielstand, zielId: string, neu: Meldung[]): void {
+  const b = st.besitz[zielId];
+  const sw = d.regeln.staedte;
+  const zeit = b.naechsterAngriff;
+  const o = ort(d, zielId);
+  const angreifer = Math.round((o.verteidigung ?? 20) * (sw.angreiferMin + (sw.angreiferMax - sw.angreiferMin) * wuerfeln(st))
+    * (1 + sw.angreiferProBesitz * (Object.keys(st.besitz).length - 1)));
+  const glueck = 1 - sw.zufallSpanne + 2 * sw.zufallSpanne * wuerfeln(st);
+  const verlieren = (verluste: number, ausgang: 'verloren' | 'aufgegeben') => {
+    const heim = Math.max(0, b.garnison - verluste);
+    st.krieger += heim; // die Überlebenden schlagen sich nach Hause durch
+    delete st.besitz[zielId];
+    const z = st.ziele[zielId];
+    z.anteil = 0.3; z.seit = zeit; z.wachsamkeit = aktuelleWachsamkeit(d, st, zielId, zeit) + 1;
+    st.ruhm = Math.max(0, st.ruhm + d.regeln.ruhm.knappVerloren * 2);
+    neu.push({ zeit, art: 'angriff', ziel: zielId, angreifer, ausgang, verluste, heim, beute: 0 });
+  };
+  if (b.plan === 'aufgeben' && angreifer > b.garnison * sw.mauerFaktor) { verlieren(0, 'aufgegeben'); return; }
+  const ausfall = b.plan === 'ausfallen';
+  const kraft = b.garnison * (ausfall ? sw.ausfallFaktor : sw.mauerFaktor) * glueck;
+  const verhaeltnis = kraft / Math.max(1, angreifer);
+  if (verhaeltnis >= 1) {
+    const verluste = Math.min(b.garnison, Math.round((b.garnison * 0.25) / verhaeltnis ** 1.5));
+    b.garnison -= verluste;
+    const beute = ausfall ? angreifer * sw.ausfallBeuteProAngreifer : 0;
+    st.silber += beute;
+    b.naechsterAngriff = zeit + angriffAbstand(d, st) * (ausfall ? sw.ausfallPauseFaktor : 1);
+    neu.push({ zeit, art: 'angriff', ziel: zielId, angreifer, ausgang: ausfall ? 'zurueckgeschlagen' : 'gehalten', verluste, heim: 0, beute });
+    if (b.garnison < 1) verlieren(0, 'verloren');
+    return;
+  }
+  const anteil = Math.min(1, 0.35 + (1 - verhaeltnis) * 1.2);
+  verlieren(Math.round(b.garnison * Math.min(anteil, b.verlustgrenze)), 'verloren');
+}
+
+export function besitzEinstellen(st: Spielstand, zielId: string, w: { schwerpunkt?: Schwerpunkt; plan?: Plan; verlustgrenze?: number }): void {
+  const b = st.besitz[zielId];
+  if (!b) return;
+  if (w.schwerpunkt) b.schwerpunkt = w.schwerpunkt;
+  if (w.plan) b.plan = w.plan;
+  if (w.verlustgrenze !== undefined) b.verlustgrenze = Math.max(0.1, Math.min(1, w.verlustgrenze));
+}
+
+/** Höchstzahl der Schiffe: Grundwert plus eine je Ort mit Werft. */
+export function hoechstensSchiffe(d: Daten, st: Spielstand): number {
+  return d.regeln.schiff.hoechstensSchiffe + Object.values(st.besitz).filter((b) => b.schwerpunkt === 'werft').length * d.regeln.staedte.schiffeProWerft;
+}
+
 // ---------- Befehle des Spielers ----------
 // Jeder Befehl gibt null zurück, wenn er geklappt hat, sonst einen Grund (Textschlüssel).
 
-export type Absicht = 'ueberfall' | 'handel' | 'kundschaft' | 'siedeln';
+export type Absicht = 'ueberfall' | 'erobern' | 'handel' | 'kundschaft' | 'siedeln' | 'verstaerken';
 
 /** Was man an einem Ort tun kann. */
-export function absichtenFuer(d: Daten, zielId: string): Absicht[] {
+export function absichtenFuer(d: Daten, zielId: string, st?: Spielstand): Absicht[] {
   const o = ort(d, zielId);
   if (o.art === 'siedlung') return ['siedeln'];
   if (o.art === 'nachbar') return ['handel'];
   if (o.art !== 'ort') return [];
-  return istMarkt(o) ? ['ueberfall', 'handel', 'kundschaft'] : ['ueberfall', 'kundschaft'];
+  if (st?.besitz?.[zielId]) return ['verstaerken'];
+  const liste: Absicht[] = ['ueberfall'];
+  if (kannEinnehmen(d, zielId)) liste.push('erobern');
+  if (istMarkt(o)) liste.push('handel');
+  liste.push('kundschaft');
+  return liste;
 }
 
 /** Nahrung, die Siedler für den Anfang mitnehmen müssen. */
@@ -464,7 +598,7 @@ export function siedlerNahrung(d: Daten, siedler: number): number {
 
 export function losfahren(
   d: Daten, st: Spielstand, schiffId: number, zielId: string, absicht: Absicht, mannschaft: number, silber = 0, siedler = 0,
-  ware: { verkaufen?: Record<string, number>; kaufen?: string | null; /** Schlacht selbst führen */ selbst?: boolean } = {},
+  ware: { verkaufen?: Record<string, number>; kaufen?: string | null; /** Schlacht selbst führen */ selbst?: boolean; /** Garnison beim Erobern */ garnison?: number } = {},
 ): string | null {
   const s = st.schiffe.find((x) => x.id === schiffId);
   if (!s || s.zustand !== 'daheim') return 'fehler.schiffNichtDa';
@@ -472,7 +606,7 @@ export function losfahren(
   const r = d.regeln.schiff;
   mannschaft = Math.floor(mannschaft);
   const mindestens = absicht === 'kundschaft' ? d.regeln.kundschaft.mannschaftMindestens : r.mannschaftMindestens;
-  if (!absichtenFuer(d, zielId).includes(absicht)) return o.art === 'nachbar' ? 'fehler.nachbarFriedlich' : 'fehler.keinZiel';
+  if (!absichtenFuer(d, zielId, st).includes(absicht)) return o.art === 'nachbar' ? 'fehler.nachbarFriedlich' : 'fehler.keinZiel';
   if (mannschaft < mindestens) return 'fehler.zuWenigMannschaft';
   if (mannschaft > r.mannschaftHoechstens) return 'fehler.zuVielMannschaft';
   if (mannschaft > Math.floor(st.krieger)) return 'fehler.zuWenigKrieger';
@@ -491,6 +625,16 @@ export function losfahren(
     st.leute -= siedler;
     st.nahrung -= nahrung;
     s.auftrag = { art: 'siedeln', ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer, siedler };
+  } else if (absicht === 'erobern') {
+    const g = Math.floor(ware.garnison ?? 0);
+    const kosten = d.regeln.staedte.kostenSilberProStaerke * (o.staerke ?? 1);
+    if (g < mindestGarnison(d, zielId)) return 'fehler.garnisonZuKlein';
+    if (g > mannschaft - r.mannschaftMindestens) return 'fehler.garnisonZuGross';
+    if (st.silber < kosten) return 'fehler.zuWenigSilber';
+    st.silber -= kosten;
+    s.auftrag = { art: 'ueberfall', ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer, garnison: g, ...(ware.selbst ? { selbst: true } : {}) };
+  } else if (absicht === 'verstaerken') {
+    s.auftrag = { art: 'verstaerken', ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer };
   } else if (absicht !== 'handel') {
     s.auftrag = { art: absicht, ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer, ...(absicht === 'ueberfall' && ware.selbst ? { selbst: true } : {}) };
   } else {
@@ -546,7 +690,7 @@ export function kriegerAusruesten(d: Daten, st: Spielstand, anzahl: number, mitS
 
 export function kannSchiffBauen(d: Daten, st: Spielstand): string | null {
   const r = d.regeln.schiff;
-  if (st.schiffe.length >= r.hoechstensSchiffe) return 'fehler.genugSchiffe';
+  if (st.schiffe.length >= hoechstensSchiffe(d, st)) return 'fehler.genugSchiffe';
   if (st.silber < r.kosten.silber) return 'fehler.zuWenigSilber';
   if (st.eisen < r.kosten.eisen) return 'fehler.zuWenigEisen';
   if (st.leute < r.kosten.leute) return 'fehler.zuWenigLeute';

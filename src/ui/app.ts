@@ -3,7 +3,7 @@ import { DATEN as D, ort, weg } from '../core/daten';
 import { punktAufWeg } from '../core/geo';
 import {
   type Absicht, absichtenFuer, aktuelleBeute, ergaenzen, fahrtDauer, kannHandeln, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung,
-  daheimVerkaufen, neuesSpiel, ohneKampfHeim, schlachtBeenden, verteidigung, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
+  besitzEinstellen, daheimVerkaufen, mindestGarnison, neuesSpiel, ohneKampfHeim, type Plan, type Schwerpunkt, schlachtBeenden, verteidigung, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
 } from '../core/regeln';
 import { t } from '../i18n/text';
 import { angebot, faktor, kaufpreis, LAGERPLATZ, lagerBelegt, lejrePreis, verkaufspreis, WAREN } from '../core/handel';
@@ -30,6 +30,7 @@ function ortsbild(id: string): OrtBild {
   if (o.art === 'heimat') return 'halle';
   if (o.art === 'nachbar') return 'nachbar';
   if (o.art === 'siedlung') return ablage.stand.siedlungen[id] ? 'siedlung' : 'land';
+  if (ablage.stand.besitz[id]) return (o.staerke ?? 0) >= 4 ? 'stadt' : 'markt';
   if (o.bekannt === 'bekannt.silber' || o.bekannt === 'bekannt.kleininsel') return 'kloster';
   if ((o.staerke ?? 0) >= 5) return 'burg';
   if ((o.staerke ?? 0) >= 4) return 'stadt';
@@ -49,6 +50,7 @@ function dauerText(ms: number): string {
   const min = Math.ceil(ms / 60_000);
   if (ms < 60_000) return t('zeit.sek');
   if (min < 60) return t('zeit.min', { m: min });
+  if (min >= 48 * 60) return t('zeit.tage', { d: Math.round(min / 1440) });
   return t('zeit.std', { h: Math.floor(min / 60), m: min % 60 });
 }
 
@@ -72,6 +74,10 @@ function meldungText(m: Meldung): string {
     case 'heimkehr': return t('meldung.heimkehr', { schiff: m.schiff, mannschaft: m.mannschaft })
       + (m.verkauftDaheim ? ' ' + t('meldung.lagerVoll', { silber: m.verkauftDaheim }) : '');
     case 'schiffFertig': return t('meldung.schiffFertig', { schiff: m.schiff });
+    case 'eingenommen': return t('meldung.eingenommen', { ziel: name(m.ziel), garnison: m.garnison });
+    case 'zuWenigFuerGarnison': return t('meldung.zuWenigFuerGarnison', { ziel: name(m.ziel) });
+    case 'verstaerkt': return t('meldung.verstaerkt', { schiff: m.schiff, ziel: name(m.ziel), mann: m.mann });
+    case 'angriff': return t('meldung.angriff.' + m.ausgang, { ziel: name(m.ziel), angreifer: m.angreifer, verluste: m.verluste, heim: m.heim, beute: m.beute });
     case 'bereit': return t('meldung.bereit', { schiff: m.schiff, ziel: name(m.ziel) });
     case 'abgebrochen': return t('meldung.abgebrochen', { schiff: m.schiff, ziel: name(m.ziel) });
     case 'siedlung': return t(m.neu ? 'meldung.siedlungNeu' : 'meldung.siedlungMehr', { schiff: m.schiff, ziel: name(m.ziel), siedler: m.siedler });
@@ -124,6 +130,7 @@ function schiffeZeichnen(st: Spielstand): void {
   }
   karte.schiffe = anzeigen;
   for (const o of D.orte) karte.bilder[o.id] = ortsbild(o.id);
+  karte.eigene = new Set(Object.keys(st.besitz));
 }
 
 // ---------- Blatt (Fenster unten) ----------
@@ -167,6 +174,35 @@ function verbindeRegler(id: string, anzeigeId: string, extra?: (v: number) => vo
 }
 
 const gewaehlt: Record<string, Absicht> = {};
+
+const SCHWERPUNKTE: Schwerpunkt[] = ['landwirtschaft', 'eisen', 'handel', 'werft'];
+const PLAENE: Plan[] = ['halten', 'ausfallen', 'aufgeben'];
+
+/** Anzeige für einen eingenommenen Ort: Garnison, Schwerpunkt, Verteidigungsplan. */
+function besitzTafel(id: string): string {
+  const st = ablage.stand;
+  const b = st.besitz[id];
+  const wahl = (name: string, liste: string[], an: string) => `<div class="wahl" data-gruppe="${name}">${liste.map((x) => `<button data-w="${x}" class="${x === an ? 'an' : ''}">${t(name + '.' + x)}</button>`).join('')}</div>`;
+  return `<b>${t('besitz.deiner', { garnison: Math.floor(b.garnison) })}</b><br>
+    ${t('besitz.angriff', { zeit: dauerText(Math.max(0, b.naechsterAngriff - st.jetzt)) })}</p>
+    <h3>${t('besitz.schwerpunkt')}</h3>${wahl('schwerpunkt', SCHWERPUNKTE, b.schwerpunkt)}
+    <p class="hinweis">${t('schwerpunkt.' + b.schwerpunkt + '.text')}</p>
+    <h3>${t('besitz.plan')}</h3>${wahl('plan', PLAENE, b.plan)}
+    <p class="hinweis">${t('plan.' + b.plan + '.text')}</p>
+    <label>${t('besitz.verlustgrenze')}: <b id="grenze-zahl">${Math.round(b.verlustgrenze * 100)}</b> %
+      <input type="range" id="wahl-grenze" min="10" max="100" step="5" value="${Math.round(b.verlustgrenze * 100)}"></label>
+    <h3>${t('besitz.verstaerken')}</h3><p>`;
+}
+
+function besitzKnoepfe(id: string): void {
+  document.querySelectorAll<HTMLButtonElement>('#blatt .wahl[data-gruppe] button').forEach((btn) => btn.addEventListener('click', () => {
+    const gruppe = (btn.parentElement as HTMLElement).dataset.gruppe;
+    if (gruppe === 'schwerpunkt') besitzEinstellen(ablage.stand, id, { schwerpunkt: btn.dataset.w as Schwerpunkt });
+    if (gruppe === 'plan') besitzEinstellen(ablage.stand, id, { plan: btn.dataset.w as Plan });
+    speichern(ablage); zeigeOrt(id);
+  }));
+  verbindeRegler('wahl-grenze', 'grenze-zahl', (v) => { besitzEinstellen(ablage.stand, id, { verlustgrenze: v / 100 }); speichern(ablage); });
+}
 const handelWahl: Record<string, { kaufen: string | null }> = {};
 
 /** Preistafel eines Marktes: was es hier gibt, was hier gefragt ist. */
@@ -185,12 +221,13 @@ function zeigeOrt(id: string): void {
   const o = ort(D, id);
   const da = st.schiffe.some((s) => s.zustand === 'daheim');
   if (o.art === 'siedlung') { zeigeSiedlung(id); return; }
-  const absichten = absichtenFuer(D, id);
+  const absichten = absichtenFuer(D, id, st);
+  const besitz = st.besitz[id];
   const absicht = absichten.includes(gewaehlt[id]) ? gewaehlt[id] : absichten[0];
   const beute = aktuelleBeute(D, st, id);
   const wissen = schaetzung(st, id);
   const alter = wissen.schaetzung !== 'unbekannt' && wissen.alterMs > 3_600_000 ? ` <small>(${t('ort.wissenAlt', { zeit: dauerText(wissen.alterMs) })})</small>` : '';
-  const kampf = o.art === 'ort'
+  const kampf = besitz ? besitzTafel(id) : o.art === 'ort'
     ? `${t('ort.schaetzung', { wert: `<b>${t('schaetzung.' + wissen.schaetzung)}</b>` })}${alter}<br>
     ${beute >= 1 ? t('ort.beuteVoll') : t('ort.beuteErholt', { wert: Math.floor(beute * 100) })}<br>`
     : '';
@@ -224,21 +261,29 @@ function zeigeOrt(id: string): void {
         </select></label>`;
     }
     if (da) {
-      const vorschlag = absicht === 'ueberfall' ? r.schiff.mannschaftHoechstens : absicht === 'handel' ? 10 : r.kundschaft.mannschaftMindestens;
+      const vorschlag = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'verstaerken' ? r.schiff.mannschaftHoechstens : absicht === 'handel' ? 10 : r.kundschaft.mannschaftMindestens;
       const min = absicht === 'kundschaft' ? r.kundschaft.mannschaftMindestens : r.schiff.mannschaftMindestens;
       html += mannschaftWahl(st, vorschlag, min);
-      if (absicht === 'ueberfall') html += `<label class="haken"><input type="checkbox" id="wahl-selbst" ${ablage.einstellungen.selbstKaempfen ? 'checked' : ''}> ${t('ort.selbstKaempfen')}</label>`;
+      if (absicht === 'erobern') {
+        const g = mindestGarnison(D, id);
+        html += `<label>${t('ort.garnison')}: <b id="garnison-zahl">${g}</b>
+          <input type="range" id="wahl-garnison" min="${g}" max="${r.schiff.mannschaftHoechstens - r.schiff.mannschaftMindestens}" value="${g}"></label>
+          <p class="hinweis">${t('ort.erobernKosten', { silber: r.staedte.kostenSilberProStaerke * (o.staerke ?? 1), min: g })}</p>`;
+      }
+      if (absicht === 'ueberfall' || absicht === 'erobern') html += `<label class="haken"><input type="checkbox" id="wahl-selbst" ${ablage.einstellungen.selbstKaempfen ? 'checked' : ''}> ${t('ort.selbstKaempfen')}</label>`;
       html += `<button id="los" class="haupt">${t('knopf.' + absicht)}</button>`;
     }
     html += `<p class="fehler"></p>`;
   }
   blattOeffnen(html, () => zeigeOrt(id));
-  document.querySelectorAll<HTMLButtonElement>('#blatt .wahl button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll<HTMLButtonElement>('#blatt .wahl:not([data-gruppe]) button').forEach((b) => b.addEventListener('click', () => {
     gewaehlt[id] = b.dataset.a as Absicht;
     zeigeOrt(id);
   }));
   verbindeRegler('wahl-mann', 'mann-zahl');
+  verbindeRegler('wahl-garnison', 'garnison-zahl');
   verbindeRegler('wahl-silber', 'silber-zahl');
+  if (besitz) besitzKnoepfe(id);
   document.querySelectorAll<HTMLInputElement>('#blatt input.verkauf').forEach((el) => verbindeRegler(el.id, el.id + '-zahl'));
   document.getElementById('wahl-kaufen')?.addEventListener('change', (e) => {
     handelWahl[id] = { kaufen: (e.target as HTMLSelectElement).value || null };
@@ -250,9 +295,10 @@ function zeigeOrt(id: string): void {
     const verkaufen: Record<string, number> = {};
     document.querySelectorAll<HTMLInputElement>('#blatt input.verkauf').forEach((el) => { verkaufen[el.dataset.ware!] = Number(el.value); });
     const kaufen = absicht === 'handel' ? (($('#wahl-kaufen') as HTMLSelectElement | null)?.value || null) : null;
-    const selbst = absicht === 'ueberfall' && !!($('#wahl-selbst') as HTMLInputElement | null)?.checked;
-    if (absicht === 'ueberfall') ablage.einstellungen.selbstKaempfen = selbst;
-    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber, 0, { verkaufen, kaufen, selbst }))) return;
+    const selbst = (absicht === 'ueberfall' || absicht === 'erobern') && !!($('#wahl-selbst') as HTMLInputElement | null)?.checked;
+    if (absicht === 'ueberfall' || absicht === 'erobern') ablage.einstellungen.selbstKaempfen = selbst;
+    const garnison = absicht === 'erobern' ? Number(($('#wahl-garnison') as HTMLInputElement).value) : 0;
+    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber, 0, { verkaufen, kaufen, selbst, garnison }))) return;
     blattSchliessen();
     aktualisieren();
   });

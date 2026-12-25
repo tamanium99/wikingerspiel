@@ -55,5 +55,35 @@
     "siedlungGegruendet": 4,
     "abbauProTag": 0.03,
     "kriegerProRuhmProTag": 0.2
+  },
+  "staedte": {
+    "garnisonProStaerke": 8,
+    "kostenSilberProStaerke": 150,
+    "steuerSilberProStaerkeProStunde": 1.0,
+    "ertragProStaerkeProStunde": {
+      "landwirtschaft": {
+        "nahrung": 2.0
+      },
+      "eisen": {
+        "eisen": 0.8
+      },
+      "handel": {
+        "silber": 2.0
+      },
+      "werft": {
+        "silber": 0.4
+      }
+    },
+    "angriffAbstandTageMin": 3,
+    "angriffAbstandTageMax": 8,
+    "angreiferMin": 0.6,
+    "angreiferMax": 1.5,
+    "angreiferProBesitz": 0.1,
+    "mauerFaktor": 1.5,
+    "ausfallFaktor": 1.15,
+    "ausfallBeuteProAngreifer": 5,
+    "ausfallPauseFaktor": 2,
+    "zufallSpanne": 0.15,
+    "schiffeProWerft": 1
   }
 }

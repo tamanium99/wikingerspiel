@@ -42,6 +42,8 @@ export class Karte {
   private bewegt = 0;
   orte: Ort[] = [];
   bilder: Record<string, OrtBild> = {};
+  /** Eingenommene Orte bekommen eine rote Fahne */
+  eigene = new Set<string>();
   schiffe: SchiffAnzeige[] = [];
   onOrtGetippt: (id: string) => void = () => {};
 
@@ -236,7 +238,10 @@ export class Karte {
       .map((o) => ({ o, p: this.nachBild(o.lage[0], o.lage[1]) }))
       .filter(({ p: [x, y] }) => x > -60 && y > -60 && x < w + 60 && y < h + 60)
       .sort((a, b) => a.p[1] - b.p[1]);
-    for (const { o, p: [x, y] } of sichtbar) this.ortsbild(this.bilder[o.id] ?? 'dorf', x, y, g);
+    for (const { o, p: [x, y] } of sichtbar) {
+      this.ortsbild(this.bilder[o.id] ?? 'dorf', x, y, g);
+      if (this.eigene.has(o.id)) this.eigeneFahne(x, y, g);
+    }
     ctx.textBaseline = 'middle';
     for (const { o, p: [x, y] } of sichtbar) {
       const gross = o.art === 'heimat' || (o.staerke ?? 0) >= 4;
@@ -352,6 +357,16 @@ export class Karte {
         fahne(10, 0, FARBE.heimat);
         break;
     }
+    ctx.restore();
+  }
+
+  private eigeneFahne(x: number, y: number, g: number): void {
+    const { ctx } = this;
+    ctx.save(); ctx.translate(x - 12 * g, y); ctx.scale(g, g);
+    ctx.strokeStyle = '#2f1d0e'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -24); ctx.stroke();
+    ctx.fillStyle = FARBE.heimat;
+    ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(13, -20); ctx.lineTo(0, -15); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 

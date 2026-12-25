@@ -271,3 +271,33 @@ describe('Waren und Lager', () => {
     expect(st.lager.schwerter).toBeUndefined();
   });
 });
+
+describe('Orte einnehmen', () => {
+  it('Hamburg einnehmen: Garnison bleibt, Ort liefert, wird angegriffen', async () => {
+    const { mindestGarnison } = await import('../src/core/regeln');
+    const st = neuesSpiel(D, START, 4);
+    st.fahrten = 1; st.krieger = 60; st.silber = 1000;
+    const g = mindestGarnison(D, 'hamburg');
+    expect(losfahren(D, st, 1, 'hamburg', 'erobern', 40, 0, 0, { garnison: g })).toBeNull();
+    vorspulen(D, st, START + 12 * STD);
+    expect(st.besitz.hamburg?.garnison).toBe(g);
+    expect(st.meldungen.some((m) => m.art === 'eingenommen')).toBe(true);
+    vorspulen(D, st, START + 20 * TAG);
+    expect(st.meldungen.some((m) => m.art === 'angriff')).toBe(true);
+  });
+
+  it('mit eingenommenem Ort ergibt ein großer Sprung dasselbe wie viele kleine Schritte', async () => {
+    const { mindestGarnison } = await import('../src/core/regeln');
+    const a = neuesSpiel(D, START, 11);
+    a.fahrten = 1; a.krieger = 60; a.silber = 1000; a.nahrung = 1000;
+    losfahren(D, a, 1, 'hamburg', 'erobern', 40, 0, 0, { garnison: mindestGarnison(D, 'hamburg') + 4 });
+    const b = kopie(a);
+    vorspulen(D, a, START + 15 * TAG);
+    for (let t = START; t <= START + 15 * TAG; t += 13 * MIN + 3_000) vorspulen(D, b, t);
+    vorspulen(D, b, START + 15 * TAG);
+    // An der Grenze von 400 Leuten kann sich die Aufteilung Leute/Krieger leicht verschieben, die Summe nicht
+    expect(b.leute + b.krieger).toBeCloseTo(a.leute + a.krieger, 3);
+    for (const k of ['nahrung', 'eisen', 'silber'] as const) expect(b[k]).toBeCloseTo(a[k], 2);
+    expect(b.meldungen).toEqual(a.meldungen);
+  });
+});
