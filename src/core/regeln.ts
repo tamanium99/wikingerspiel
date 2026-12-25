@@ -21,7 +21,9 @@ export type Auftrag =
 export interface Schiff {
   id: number;
   name: string;
-  zustand: 'daheim' | 'hinfahrt' | 'wartet' | 'heimfahrt' | 'imBau';
+  zustand: 'daheim' | 'hinfahrt' | 'wartet' | 'heimfahrt' | 'imBau' | 'verband';
+  /** Schiffe, die mit diesem Schiff als Flotte fahren (nur beim führenden Schiff) */
+  verband?: number[];
   mannschaft: number;
   auftrag: Auftrag | null;
   heimkehr: number; // nur bei heimfahrt
@@ -338,6 +340,8 @@ function heimkehren(st: Spielstand, s: Schiff, neu: Meldung[]): void {
   neu.push({ zeit: s.heimkehr, art: 'heimkehr', schiff: s.name, mannschaft: s.mannschaft, ladung: { ...s.ladung }, waren: { ...s.waren }, verkauftDaheim });
   s.waren = {};
   s.zustand = 'daheim';
+  for (const id of s.verband ?? []) { const b = st.schiffe.find((x) => x.id === id); if (b) b.zustand = 'daheim'; }
+  delete s.verband;
   s.mannschaft = 0;
   s.auftrag = null;
   s.ladung = { silber: 0, nahrung: 0, eisen: 0 };
@@ -399,7 +403,7 @@ function ueberfallAuswerten(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[],
     s.mannschaft -= verluste;
     const voll = ort(d, a.ziel).beute!;
     // Das Schiff fasst eine feste Menge. Zuerst Silber, dann Eisen, dann Nahrung.
-    let platz = d.regeln.schiff.ladung;
+    let platz = ladungVon(d, s);
     const nimm = (menge: number) => { const n = Math.min(platz, Math.floor(menge * beuteAnteil)); platz -= n; return n; };
     const silber = nimm(voll.silber), eisen = nimm(voll.eisen);
     const waren: Record<string, number> = {};
@@ -439,7 +443,17 @@ function ueberfallAuswerten(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[],
 }
 
 function schiffVerlieren(st: Spielstand, s: Schiff): void {
-  st.schiffe = st.schiffe.filter((x) => x !== s);
+  const weg = new Set([s.id, ...(s.verband ?? [])]);
+  st.schiffe = st.schiffe.filter((x) => !weg.has(x.id));
+}
+
+/** Wie viele Schiffe fahren zusammen (das führende mitgezählt)? */
+export function flottenGroesse(s: Schiff): number {
+  return 1 + (s.verband?.length ?? 0);
+}
+
+export function ladungVon(d: Daten, s: Schiff): number {
+  return d.regeln.schiff.ladung * flottenGroesse(s);
 }
 
 function handeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
@@ -464,7 +478,7 @@ function handeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
   s.waren = {};
   let eisen = 0;
   if (a.kaufen) {
-    const k = kaufen(d, st.markt, a.ziel, a.kaufen, silber, d.regeln.schiff.ladung, a.ankunft);
+    const k = kaufen(d, st.markt, a.ziel, a.kaufen, silber, ladungVon(d, s), a.ankunft);
     silber -= k.kosten;
     gekauft = { ware: a.kaufen, ...k };
     if (a.kaufen === 'eisen') eisen = k.menge; else if (k.menge > 0) s.waren[a.kaufen] = k.menge;
@@ -598,7 +612,8 @@ export function siedlerNahrung(d: Daten, siedler: number): number {
 
 export function losfahren(
   d: Daten, st: Spielstand, schiffId: number, zielId: string, absicht: Absicht, mannschaft: number, silber = 0, siedler = 0,
-  ware: { verkaufen?: Record<string, number>; kaufen?: string | null; /** Schlacht selbst führen */ selbst?: boolean; /** Garnison beim Erobern */ garnison?: number } = {},
+  ware: { verkaufen?: Record<string, number>; kaufen?: string | null; /** Schlacht selbst führen */ selbst?: boolean; /** Garnison beim Erobern */ garnison?: number;
+    /** Weitere Schiffe im Hafen, die als Flotte mitfahren */ begleiter?: number[] } = {},
 ): string | null {
   const s = st.schiffe.find((x) => x.id === schiffId);
   if (!s || s.zustand !== 'daheim') return 'fehler.schiffNichtDa';
@@ -608,7 +623,10 @@ export function losfahren(
   const mindestens = absicht === 'kundschaft' ? d.regeln.kundschaft.mannschaftMindestens : r.mannschaftMindestens;
   if (!absichtenFuer(d, zielId, st).includes(absicht)) return o.art === 'nachbar' ? 'fehler.nachbarFriedlich' : 'fehler.keinZiel';
   if (mannschaft < mindestens) return 'fehler.zuWenigMannschaft';
-  if (mannschaft > r.mannschaftHoechstens) return 'fehler.zuVielMannschaft';
+  const begleiter = [...new Set(ware.begleiter ?? [])].filter((id) => id !== schiffId);
+  for (const id of begleiter) if (st.schiffe.find((x) => x.id === id)?.zustand !== 'daheim') return 'fehler.schiffNichtDa';
+  if (begleiter.length && (absicht === 'siedeln' || absicht === 'kundschaft')) return 'fehler.keineFlotte';
+  if (mannschaft > r.mannschaftHoechstens * (1 + begleiter.length)) return 'fehler.zuVielMannschaft';
   if (mannschaft > Math.floor(st.krieger)) return 'fehler.zuWenigKrieger';
   const dauer = fahrtDauer(d, st, zielId);
   if (absicht === 'siedeln') {
@@ -647,7 +665,7 @@ export function losfahren(
     const menge = Object.values(verkaufen).reduce((x, y) => x + y, 0);
     if (silber <= 0 && menge === 0) return 'fehler.nichtsZumHandeln';
     if (silber > Math.floor(st.silber)) return 'fehler.zuWenigSilber';
-    if (menge > r.ladung) return 'fehler.zuVielLadung';
+    if (menge > r.ladung * (1 + begleiter.length)) return 'fehler.zuVielLadung';
     for (const [w, n] of Object.entries(verkaufen)) {
       const da = w === 'eisen' ? Math.floor(st.eisen) : st.lager[w] ?? 0;
       if (n > da) return 'fehler.zuWenigWare';
@@ -663,6 +681,10 @@ export function losfahren(
   st.krieger -= mannschaft;
   s.mannschaft = mannschaft;
   s.zustand = 'hinfahrt';
+  if (begleiter.length) {
+    s.verband = begleiter;
+    for (const id of begleiter) st.schiffe.find((x) => x.id === id)!.zustand = 'verband';
+  }
   st.fahrten++;
   return null;
 }

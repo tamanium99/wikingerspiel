@@ -15,7 +15,7 @@
     "eisenProKrieger": 2
   },
   "schiff": {
-    "hoechstensSchiffe": 2,
+    "hoechstensSchiffe": 4,
     "mannschaftHoechstens": 40,
     "mannschaftMindestens": 5,
     "kosten": {
@@ -85,5 +85,10 @@
     "ausfallPauseFaktor": 2,
     "zufallSpanne": 0.15,
     "schiffeProWerft": 1
+  },
+  "schlacht": {
+    "truppsGrund": 3,
+    "truppsProSchiff": 2,
+    "truppsHoechstens": 8
   }
 }

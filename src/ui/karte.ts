@@ -8,7 +8,7 @@ import nahUrl from './bilder/karte-nah.webp';
 /** Ausschnitt des schärferen Bildes für die Nahansicht (gleiche Zahlen wie beim Malen). */
 const NAH = { w: -8, e: 24, s: 50, n: 62 };
 
-export interface SchiffAnzeige { lage: LatLon; vor: LatLon; weg: LatLon[]; heim: boolean }
+export interface SchiffAnzeige { lage: LatLon; vor: LatLon; weg: LatLon[]; heim: boolean; /** Schiffe in der Flotte */ anzahl: number }
 
 /** Was auf der Karte bei einem Ort zu sehen ist. */
 export type OrtBild = 'halle' | 'markt' | 'kloster' | 'stadt' | 'burg' | 'nachbar' | 'dorf' | 'land' | 'siedlung';
@@ -182,7 +182,11 @@ export class Karte {
     this.linienZeichnen(w, h);
     this.wegeZeichnen();
     this.orteZeichnen(w, h);
-    for (const s of this.schiffe) this.schiffZeichnen(s);
+    for (const s of this.schiffe) {
+      // eine Flotte: weitere Schiffe leicht versetzt dahinter
+      for (let i = Math.min(s.anzahl, 4) - 1; i > 0; i--) this.schiffZeichnen(s, -i * 9, i * 7);
+      this.schiffZeichnen(s);
+    }
     this.schattenRand(w, h);
     this.windrose(w, h);
   }
@@ -370,11 +374,12 @@ export class Karte {
     ctx.restore();
   }
 
-  private schiffZeichnen(s: SchiffAnzeige): void {
+  private schiffZeichnen(s: SchiffAnzeige, versatzX = 0, versatzY = 0): void {
     const { ctx } = this;
-    const [x, y] = this.nachBild(s.lage[0], s.lage[1]);
+    const [x0, y0] = this.nachBild(s.lage[0], s.lage[1]);
+    const x = x0 + versatzX, y = y0 + versatzY;
     const [vx, vy] = this.nachBild(s.vor[0], s.vor[1]);
-    const winkel = Math.atan2(vy - y, vx - x);
+    const winkel = Math.atan2(vy - y0, vx - x0);
     const links = Math.cos(winkel) < 0;
     const g = this.groesse() * 1.1;
     ctx.save();

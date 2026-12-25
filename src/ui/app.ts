@@ -114,6 +114,8 @@ function schiffeZeichnen(st: Spielstand): void {
          <button class="klein" data-heim="${s.id}">${t('knopf.heimfahren')}</button></span>`
       : '';
     if (s.zustand === 'wartet' && s.auftrag) text = t('schiff.wartet', { ziel: ort(D, s.auftrag.ziel).name });
+    if (s.zustand === 'verband') text = t('schiff.verband', { fuehrer: st.schiffe.find((x) => x.verband?.includes(s.id))?.name ?? '' });
+    if (s.verband?.length) text += ' ' + t('schiff.flotte', { n: s.verband.length + 1 });
     return `<div class="schiff ${s.zustand}"><b>${s.name}</b> ${text}${mann}${knoepfe}</div>`;
   });
   $('#schiffe').innerHTML = zeilen.join('') || `<div class="schiff">${t('schiff.keine')}</div>`;
@@ -126,7 +128,7 @@ function schiffeZeichnen(st: Spielstand): void {
       ? (st.jetzt - s.auftrag.abfahrt) / s.auftrag.dauer
       : 1 - (st.jetzt - s.auftrag.ankunft) / s.auftrag.dauer;
     const heim = s.zustand === 'heimfahrt';
-    anzeigen.push({ lage: punktAufWeg(w, anteil), vor: punktAufWeg(w, anteil + (heim ? -0.01 : 0.01)), weg: w, heim });
+    anzeigen.push({ lage: punktAufWeg(w, anteil), vor: punktAufWeg(w, anteil + (heim ? -0.01 : 0.01)), weg: w, heim, anzahl: 1 + (s.verband?.length ?? 0) });
   }
   karte.schiffe = anzeigen;
   for (const o of D.orte) karte.bilder[o.id] = ortsbild(o.id);
@@ -153,15 +155,19 @@ function fehlerZeigen(grund: string | null): boolean {
   return true;
 }
 
-function schiffWahl(st: Spielstand): string {
+function schiffWahl(st: Spielstand, flotte = false): string {
   const da = st.schiffe.filter((s) => s.zustand === 'daheim');
   if (!da.length) return `<p class="hinweis">${t('ort.keinSchiffDa')}</p>`;
+  if (flotte && da.length > 1) {
+    return `<p>${t('ort.flotte')}</p><div class="flotte">${da.map((s, i) => `<label class="haken"><input type="checkbox" class="wahl-flotte" value="${s.id}" ${i === 0 ? 'checked' : ''}> ${s.name}</label>`).join('')}</div>
+      <input type="hidden" id="wahl-schiff" value="${da[0].id}">`;
+  }
   if (da.length === 1) return `<input type="hidden" id="wahl-schiff" value="${da[0].id}"><p>${t('ort.schiff')}: <b>${da[0].name}</b></p>`;
   return `<label>${t('ort.schiff')} <select id="wahl-schiff">${da.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}</select></label>`;
 }
 
-function mannschaftWahl(st: Spielstand, vorschlag: number, min: number): string {
-  const max = Math.min(r.schiff.mannschaftHoechstens, Math.floor(st.krieger));
+function mannschaftWahl(st: Spielstand, vorschlag: number, min: number, schiffe = 1): string {
+  const max = Math.min(r.schiff.mannschaftHoechstens * schiffe, Math.floor(st.krieger));
   const wert = Math.max(Math.min(vorschlag, max), Math.min(min, max));
   return `<label>${t('ort.mannschaft')}: <b id="mann-zahl">${wert}</b>
     <input type="range" id="wahl-mann" min="${Math.min(min, max)}" max="${Math.max(max, 0)}" value="${wert}"></label>`;
@@ -240,7 +246,9 @@ function zeigeOrt(id: string): void {
   if (sperre) {
     html += `<p class="fehler">${t(sperre)}</p>`;
   } else {
-    html += schiffWahl(st);
+    const flotte = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'handel' || absicht === 'verstaerken';
+    const imHafen = st.schiffe.filter((x) => x.zustand === 'daheim').length;
+    html += schiffWahl(st, flotte);
     if (absicht === 'handel') html += marktTafel(st, id);
     if (da && absicht === 'handel') {
       const maxSilber = Math.floor(st.silber);
@@ -263,7 +271,7 @@ function zeigeOrt(id: string): void {
     if (da) {
       const vorschlag = absicht === 'ueberfall' || absicht === 'erobern' || absicht === 'verstaerken' ? r.schiff.mannschaftHoechstens : absicht === 'handel' ? 10 : r.kundschaft.mannschaftMindestens;
       const min = absicht === 'kundschaft' ? r.kundschaft.mannschaftMindestens : r.schiff.mannschaftMindestens;
-      html += mannschaftWahl(st, vorschlag, min);
+      html += mannschaftWahl(st, flotte ? vorschlag * imHafen : vorschlag, min, flotte ? imHafen : 1);
       if (absicht === 'erobern') {
         const g = mindestGarnison(D, id);
         html += `<label>${t('ort.garnison')}: <b id="garnison-zahl">${g}</b>
@@ -289,7 +297,10 @@ function zeigeOrt(id: string): void {
     handelWahl[id] = { kaufen: (e.target as HTMLSelectElement).value || null };
   });
   document.getElementById('los')?.addEventListener('click', () => {
-    const schiff = Number(($('#wahl-schiff') as HTMLInputElement).value);
+    const flotte = Array.from(document.querySelectorAll<HTMLInputElement>('#blatt .wahl-flotte:checked')).map((el) => Number(el.value));
+    const schiff = flotte.length ? flotte[0] : Number(($('#wahl-schiff') as HTMLInputElement).value);
+    const begleiter = flotte.slice(1);
+    if (document.querySelector('#blatt .wahl-flotte') && !flotte.length) { fehlerZeigen('fehler.keinSchiffGewaehlt'); return; }
     const mann = Number(($('#wahl-mann') as HTMLInputElement).value);
     const silber = absicht === 'handel' ? Number(($('#wahl-silber') as HTMLInputElement).value) : 0;
     const verkaufen: Record<string, number> = {};
@@ -298,7 +309,7 @@ function zeigeOrt(id: string): void {
     const selbst = (absicht === 'ueberfall' || absicht === 'erobern') && !!($('#wahl-selbst') as HTMLInputElement | null)?.checked;
     if (absicht === 'ueberfall' || absicht === 'erobern') ablage.einstellungen.selbstKaempfen = selbst;
     const garnison = absicht === 'erobern' ? Number(($('#wahl-garnison') as HTMLInputElement).value) : 0;
-    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber, 0, { verkaufen, kaufen, selbst, garnison }))) return;
+    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber, 0, { verkaufen, kaufen, selbst, garnison, begleiter }))) return;
     blattSchliessen();
     aktualisieren();
   });
@@ -437,7 +448,7 @@ function aufstellungFuer(schiffId: number): Aufstellung | null {
   return {
     seed: (st.seed ^ (s.auftrag.abfahrt >>> 0) ^ s.id) >>> 0,
     krieger: s.mannschaft,
-    hoechstensTrupps: 3,
+    hoechstensTrupps: Math.min(r.schlacht.truppsHoechstens, r.schlacht.truppsGrund + r.schlacht.truppsProSchiff * (s.verband?.length ?? 0)),
     feind: verteidigung(D, st, o.id),
     ort: o.kampf ?? 'dorf',
     fluss: !!o.fluss,

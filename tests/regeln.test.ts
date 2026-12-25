@@ -160,7 +160,22 @@ describe('Handel und Schiffbau', () => {
     vorspulen(D, st, START + 6 * STD);
     expect(st.schiffe[1].zustand).toBe('daheim');
     expect(st.krieger).toBe(60);
+    // Höchstens vier Schiffe
+    st.schiffe.push({ ...st.schiffe[1], id: 3 }, { ...st.schiffe[1], id: 4 });
+    st.silber = 400; st.eisen = 60; st.leute = 40;
     expect(schiffBauen(D, st)).toBe('fehler.genugSchiffe');
+  });
+
+  it('zwei Schiffe als Flotte: doppelt so viele Männer und doppelte Ladung', () => {
+    const st = neuesSpiel(D, START, 1);
+    st.fahrten = 1; st.krieger = 80;
+    st.schiffe.push({ ...st.schiffe[0], id: 2, name: 'Seewolf' });
+    expect(losfahren(D, st, 1, 'dorestad', 'ueberfall', 80, 0, 0, { begleiter: [2] })).toBeNull();
+    expect(st.schiffe[1].zustand).toBe('verband');
+    vorspulen(D, st, START + 4 * TAG);
+    const sieg = st.meldungen.find((m) => m.art === 'sieg');
+    expect(sieg && sieg.art === 'sieg' && sieg.beute.silber).toBe(1000);
+    expect(st.schiffe.every((s) => s.zustand === 'daheim')).toBe(true);
   });
 
   it('Krieger ausrüsten kostet Eisen', () => {

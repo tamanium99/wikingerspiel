@@ -231,5 +231,10 @@
   "meldung.angriff.zurueckgeschlagen": "Die Garnison von {ziel} hat {angreifer} Angreifer in die Flucht geschlagen und {beute} Silber erbeutet. Gefallen: {verluste}.",
   "meldung.angriff.verloren": "{ziel} ist an {angreifer} Angreifer verloren. {verluste} Mann fielen, {heim} kehren heim.",
   "meldung.angriff.aufgegeben": "Die Garnison hat {ziel} vor {angreifer} Angreifern geräumt. Alle {heim} Mann kehren heim.",
-  "zeit.tage": "{d} Tagen"
+  "zeit.tage": "{d} Tage",
+  "ort.flotte": "Welche Schiffe fahren mit? Mehrere Schiffe fahren als Flotte: mehr Männer, mehr Ladung, mehr Trupps in der Schlacht.",
+  "fehler.keinSchiffGewaehlt": "Wähle mindestens ein Schiff.",
+  "fehler.keineFlotte": "Dafür fährt nur ein Schiff.",
+  "schiff.verband": "fährt in der Flotte von {fuehrer}",
+  "schiff.flotte": "(Flotte aus {n} Schiffen)"
 }
