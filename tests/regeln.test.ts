@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DATEN as D, datenFuer, ort, VOELKER, weg } from '../src/core/daten';
 import {
-  absichtenFuer, aktuelleBeute, fahrtDauer, kannHandeln, kriegerAusruesten, losfahren, neuesSpiel, schaetzung, schiffBauen,
+  absichtenFuer, aktuelleBeute, beherrschteLaender, fahrtDauer, kannHandeln, kriegerAusruesten, losfahren, neuesSpiel, schaetzung, schiffBauen,
   type Spielstand, verteidigung, vorspulen,
 } from '../src/core/regeln';
 
@@ -363,5 +363,20 @@ describe('Die anderen Völker', () => {
     expect(new Set(raube.map((m) => m.art === 'rivale' && m.volk))).toEqual(new Set(['norweger', 'schweden']));
     const letzter = raube[raube.length - 1];
     if (letzter.art === 'rivale') expect(aktuelleBeute(D, st, letzter.ziel)).toBeLessThan(1);
+  });
+});
+
+describe('Länder', () => {
+  it('wer York hält, beherrscht Northumbrien, und die Stadt bringt mehr', () => {
+    const st = neuesSpiel(D, START, 1);
+    st.besitz.york = { garnison: 50, schwerpunkt: 'handel', plan: 'halten', verlustgrenze: 0.5, naechsterAngriff: START + 99 * TAG };
+    expect(beherrschteLaender(st).map((l) => l.id)).toEqual(['northumbrien']);
+    st.rivalen = {};
+    const vorher = st.silber;
+    vorspulen(D, st, START + STD);
+    const ohne = neuesSpiel(D, START, 1); ohne.rivalen = {};
+    vorspulen(D, ohne, START + STD);
+    // Steuer 1 + Handel 2 Silber pro Stärke (4) und Stunde, mal 1,5 = 18, dazu Kopfsteuer der 50 Mann Garnison = 1,5
+    expect(st.silber - vorher - (ohne.silber - 120)).toBeCloseTo(19.5, 1);
   });
 });

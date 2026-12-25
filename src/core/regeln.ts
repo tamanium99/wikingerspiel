@@ -3,6 +3,7 @@
 // nach langer Abwesenheit genau dasselbe ergibt wie das Zuschauen.
 import { type Beute, type Daten, ort, VOELKER, weg } from './daten';
 import { weglaengeKm } from './geo';
+import laenderDaten from '../data/laender.json';
 import { leereSaga, sagaPruefen, type SagaStand, sagaZaehlen } from './saga';
 import { istMarkt, kaufen, LAGERPLATZ, wirdAngeboten, lagerBelegt, lejrePreis, type MarktLage, verkaufen } from './handel';
 
@@ -61,7 +62,16 @@ export type Meldung =
   | { zeit: number; art: 'abgebrochen'; schiff: string; ziel: string }
   | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean }
   | { zeit: number; art: 'saga'; aufgabe: string; silber: number }
-  | { zeit: number; art: 'rivale'; volk: string; ziel: string };
+  | { zeit: number; art: 'rivale'; volk: string; ziel: string }
+  | { zeit: number; art: 'land'; land: string };
+
+export interface Land { id: string; name: string; orte: string[] }
+export const LAENDER: Land[] = laenderDaten.laender;
+
+/** Länder, deren wichtigste Städte man alle hält */
+export function beherrschteLaender(st: Spielstand): Land[] {
+  return LAENDER.filter((l) => l.orte.every((id) => st.besitz[id]));
+}
 
 /** Ein anderes Volk, das der Computer steuert: es fährt selbst auf Raubzug. */
 export interface Rivale { naechste: number; fahrten: number }
@@ -273,8 +283,9 @@ function wirtschaften(d: Daten, st: Spielstand, ms: number): void {
 
   // Eingenommene Orte liefern je nach Schwerpunkt und zahlen Steuern
   const sw = d.regeln.staedte;
+  const bonus = new Set(beherrschteLaender(st).flatMap((l) => l.orte));
   for (const [id, b] of Object.entries(st.besitz)) {
-    const stark = ort(d, id).staerke ?? 1;
+    const stark = (ort(d, id).staerke ?? 1) * (bonus.has(id) ? 1 + laenderDaten.ertragBonus : 1);
     const e = sw.ertragProStaerkeProStunde[b.schwerpunkt] as { nahrung?: number; eisen?: number; silber?: number };
     st.nahrung = Math.min(w.nahrungLager, st.nahrung + (e.nahrung ?? 0) * stark * h);
     st.eisen += (e.eisen ?? 0) * stark * h;
@@ -579,6 +590,11 @@ function einnehmen(d: Daten, st: Spielstand, s: Schiff, zielId: string, wunsch: 
   st.besitz[zielId] = { garnison, schwerpunkt: 'landwirtschaft', plan: 'halten', verlustgrenze: 0.5, naechsterAngriff: zeit + angriffAbstand(d, st) };
   st.ruhm += (ort(d, zielId).staerke ?? 1) * d.regeln.ruhm.proStaerkeBeiSieg;
   neu.push({ zeit, art: 'eingenommen', ziel: zielId, garnison });
+  const land = LAENDER.find((l) => l.orte.includes(zielId));
+  if (land && land.orte.every((id) => st.besitz[id])) {
+    st.ruhm += laenderDaten.ruhm;
+    neu.push({ zeit, art: 'land', land: land.id });
+  }
 }
 
 function verstaerken(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {

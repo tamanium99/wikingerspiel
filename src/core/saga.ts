@@ -2,7 +2,7 @@
 import sagaDaten from '../data/saga.json';
 import { type Daten, ort } from './daten';
 import { lagerBelegt } from './handel';
-import type { Meldung, Spielstand } from './regeln';
+import { beherrschteLaender, type Meldung, type Spielstand } from './regeln';
 
 export interface Aufgabe { id: string; art: string; wert: number; lohn: number; ort?: string; orte?: string[] }
 export const AUFGABEN: Aufgabe[] = sagaDaten.aufgaben;
@@ -40,6 +40,7 @@ export function fortschritt(st: Spielstand, a: Aufgabe): number {
     case 'bevoelkerung': return Math.floor(st.leute + st.krieger + st.schiffe.reduce((n, s) => n + s.mannschaft, 0) + Object.values(st.besitz).reduce((n, b) => n + b.garnison, 0));
     case 'flotte': return Math.max(0, ...st.schiffe.map((s) => (s.verband ? s.verband.length + 1 : 0)));
     case 'besitz': return Object.keys(st.besitz).length;
+    case 'laender': return beherrschteLaender(st).length;
     case 'lager': return lagerBelegt(st.lager);
     case 'siegIn': return sg.siegeIn.some((id) => a.orte!.includes(id)) ? 1 : 0;
     case 'ruhm': return Math.floor(st.ruhm);

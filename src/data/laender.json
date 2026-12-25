@@ -1,0 +1,17 @@
+{
+  "ertragBonus": 0.5,
+  "ruhm": 10,
+  "laender": [
+    { "id": "northumbrien", "name": "Northumbrien", "orte": ["york"] },
+    { "id": "wessex", "name": "Wessex", "orte": ["winchester", "portland"] },
+    { "id": "kent", "name": "Kent und London", "orte": ["london", "canterbury"] },
+    { "id": "friesland", "name": "Friesland", "orte": ["dorestad", "utrecht", "domburg"] },
+    { "id": "jutland", "name": "Jütland", "orte": ["ribe", "haithabu"] },
+    { "id": "westfranken", "name": "Westfrankenreich", "orte": ["rouen", "paris", "nantes", "tours"] },
+    { "id": "rheinland", "name": "Rheinland", "orte": ["aachen", "koeln", "trier", "nimwegen"] },
+    { "id": "wendland", "name": "Wendland", "orte": ["reric", "wolin"] },
+    { "id": "rus", "name": "Land der Rus", "orte": ["altladoga", "holmgard", "gnjosdowo", "kiew"] },
+    { "id": "andalus", "name": "Al-Andalus", "orte": ["lissabon", "sevilla"] },
+    { "id": "italien", "name": "Italien", "orte": ["luni", "pisa", "rom"] }
+  ]
+}

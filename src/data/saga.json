@@ -1,22 +1,126 @@
 {
   "offenZugleich": 3,
   "aufgaben": [
-    { "id": "ersteBeute", "art": "siege", "wert": 1, "lohn": 50 },
-    { "id": "kundschafter", "art": "kundschaft", "wert": 1, "lohn": 30 },
-    { "id": "haendler", "art": "handel", "wert": 1, "lohn": 40 },
-    { "id": "zweitesSchiff", "art": "schiffe", "wert": 2, "lohn": 60 },
-    { "id": "kloster", "art": "klostersieg", "wert": 1, "lohn": 80 },
-    { "id": "kaufmann", "art": "handelErloes", "wert": 600, "lohn": 100 },
-    { "id": "siedler", "art": "siedlungen", "wert": 1, "lohn": 100 },
-    { "id": "volk", "art": "bevoelkerung", "wert": 250, "lohn": 120 },
-    { "id": "flotte", "art": "flotte", "wert": 3, "lohn": 150 },
-    { "id": "festerPlatz", "art": "besitz", "wert": 1, "lohn": 200 },
-    { "id": "zehnSiege", "art": "siege", "wert": 10, "lohn": 200 },
-    { "id": "lager", "art": "lager", "wert": 500, "lohn": 150 },
-    { "id": "island", "art": "siedlungOrt", "ort": "reykjavik", "wert": 1, "lohn": 250 },
-    { "id": "ferneFahrt", "art": "siegIn", "orte": ["paris", "sevilla", "lissabon", "rom", "pisa", "luni", "kiew", "koeln", "trier", "bordeaux"], "wert": 1, "lohn": 300 },
-    { "id": "seekoenig", "art": "ruhm", "wert": 40, "lohn": 300 },
-    { "id": "jarl", "art": "besitz", "wert": 3, "lohn": 500 },
-    { "id": "schatz", "art": "silber", "wert": 5000, "lohn": 500 }
+    {
+      "id": "ersteBeute",
+      "art": "siege",
+      "wert": 1,
+      "lohn": 50
+    },
+    {
+      "id": "kundschafter",
+      "art": "kundschaft",
+      "wert": 1,
+      "lohn": 30
+    },
+    {
+      "id": "haendler",
+      "art": "handel",
+      "wert": 1,
+      "lohn": 40
+    },
+    {
+      "id": "zweitesSchiff",
+      "art": "schiffe",
+      "wert": 2,
+      "lohn": 60
+    },
+    {
+      "id": "kloster",
+      "art": "klostersieg",
+      "wert": 1,
+      "lohn": 80
+    },
+    {
+      "id": "kaufmann",
+      "art": "handelErloes",
+      "wert": 600,
+      "lohn": 100
+    },
+    {
+      "id": "siedler",
+      "art": "siedlungen",
+      "wert": 1,
+      "lohn": 100
+    },
+    {
+      "id": "volk",
+      "art": "bevoelkerung",
+      "wert": 250,
+      "lohn": 120
+    },
+    {
+      "id": "flotte",
+      "art": "flotte",
+      "wert": 3,
+      "lohn": 150
+    },
+    {
+      "id": "festerPlatz",
+      "art": "besitz",
+      "wert": 1,
+      "lohn": 200
+    },
+    {
+      "id": "zehnSiege",
+      "art": "siege",
+      "wert": 10,
+      "lohn": 200
+    },
+    {
+      "id": "lager",
+      "art": "lager",
+      "wert": 500,
+      "lohn": 150
+    },
+    {
+      "id": "island",
+      "art": "siedlungOrt",
+      "ort": "reykjavik",
+      "wert": 1,
+      "lohn": 250
+    },
+    {
+      "id": "ferneFahrt",
+      "art": "siegIn",
+      "orte": [
+        "paris",
+        "sevilla",
+        "lissabon",
+        "rom",
+        "pisa",
+        "luni",
+        "kiew",
+        "koeln",
+        "trier",
+        "bordeaux"
+      ],
+      "wert": 1,
+      "lohn": 300
+    },
+    {
+      "id": "seekoenig",
+      "art": "ruhm",
+      "wert": 40,
+      "lohn": 300
+    },
+    {
+      "id": "koenig",
+      "art": "laender",
+      "wert": 1,
+      "lohn": 400
+    },
+    {
+      "id": "jarl",
+      "art": "besitz",
+      "wert": 3,
+      "lohn": 500
+    },
+    {
+      "id": "schatz",
+      "art": "silber",
+      "wert": 5000,
+      "lohn": 500
+    }
   ]
 }

@@ -3,7 +3,7 @@ import { datenFuer, ort, VOELKER, weg } from '../core/daten';
 import { punktAufWeg } from '../core/geo';
 import {
   type Absicht, absichtenFuer, aktuelleBeute, ergaenzen, fahrtDauer, kannHandeln, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung,
-  besitzEinstellen, daheimVerkaufen, mindestGarnison, neuesSpiel, ohneKampfHeim, type Plan, type Schwerpunkt, schlachtBeenden, verteidigung, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
+  beherrschteLaender, besitzEinstellen, daheimVerkaufen, LAENDER, mindestGarnison, neuesSpiel, ohneKampfHeim, type Plan, type Schwerpunkt, schlachtBeenden, verteidigung, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
 } from '../core/regeln';
 import { heimatSetzen, t } from '../i18n/text';
 import { angebot, faktor, kaufpreis, LAGERPLATZ, lagerBelegt, lejrePreis, verkaufspreis, WAREN } from '../core/handel';
@@ -89,6 +89,7 @@ function meldungText(m: Meldung): string {
     case 'abgebrochen': return t('meldung.abgebrochen', { schiff: m.schiff, ziel: name(m.ziel) });
     case 'siedlung': return t(m.neu ? 'meldung.siedlungNeu' : 'meldung.siedlungMehr', { schiff: m.schiff, ziel: name(m.ziel), siedler: m.siedler });
     case 'rivale': return t('meldung.rivale', { volk: VOELKER.find((v) => v.id === m.volk)?.name ?? '', ziel: name(m.ziel) });
+    case 'land': return t('meldung.land', { land: LAENDER.find((l) => l.id === m.land)?.name ?? '' });
     case 'saga': return t('meldung.saga', { titel: t('saga.' + m.aufgabe).split(':')[0], silber: m.silber });
   }
 }
@@ -168,7 +169,7 @@ function schiffWahl(st: Spielstand, flotte = false): string {
   const da = st.schiffe.filter((s) => s.zustand === 'daheim');
   if (!da.length) return `<p class="hinweis">${t('ort.keinSchiffDa')}</p>`;
   if (flotte && da.length > 1) {
-    return `<p>${t('ort.flotte')}</p><div class="flotte">${da.map((s, i) => `<label class="haken"><input type="checkbox" class="wahl-flotte" value="${s.id}" ${i === 0 ? 'checked' : ''}> ${s.name}</label>`).join('')}</div>
+    return `<p>${t('ort.flotte')}</p><div class="flotte">${da.map((s, i) => `<label class="haken"><input type="checkbox" class="wahl-flotte" value="${s.id}" checked> ${s.name}</label>`).join('')}</div>
       <input type="hidden" id="wahl-schiff" value="${da[0].id}">`;
   }
   if (da.length === 1) return `<input type="hidden" id="wahl-schiff" value="${da[0].id}"><p>${t('ort.schiff')}: <b>${da[0].name}</b></p>`;
@@ -248,7 +249,7 @@ function zeigeOrt(id: string): void {
     : '';
   let html = `<h2>${o.name}</h2>
     <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}${kampf}
-    ${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
+    ${landZeile(id)}${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
     ${absichten.length > 1 ? '' : '<!--'}<div class="wahl">${absichten.map((a) => `<button data-a="${a}" class="${a === absicht ? 'an' : ''}">${t('absicht.' + a)}</button>`).join('')}</div>${absichten.length > 1 ? '' : '-->'}
     <p class="hinweis">${t('absicht.' + absicht + '.text', { ladung: r.schiff.ladung, tage: r.pluendern.handelsSperreTage })}</p>`;
   const sperre = absicht === 'handel' ? kannHandeln(D, st, id) : null;
@@ -298,6 +299,15 @@ function zeigeOrt(id: string): void {
     zeigeOrt(id);
   }));
   verbindeRegler('wahl-mann', 'mann-zahl');
+  // Mehr Schiffe, mehr Platz für Männer
+  document.querySelectorAll<HTMLInputElement>('#blatt .wahl-flotte').forEach((k) => k.addEventListener('change', () => {
+    const n = document.querySelectorAll('#blatt .wahl-flotte:checked').length;
+    const regler = document.querySelector<HTMLInputElement>('#wahl-mann');
+    if (!regler) return;
+    regler.max = String(Math.min(r.schiff.mannschaftHoechstens * Math.max(1, n), Math.floor(ablage.stand.krieger)));
+    if (Number(regler.value) > Number(regler.max)) regler.value = regler.max;
+    regler.dispatchEvent(new Event('input'));
+  }));
   verbindeRegler('wahl-garnison', 'garnison-zahl');
   verbindeRegler('wahl-silber', 'silber-zahl');
   if (besitz) besitzKnoepfe(id);
@@ -365,6 +375,20 @@ function zeigeSiedlung(id: string): void {
   });
 }
 
+function landZeile(id: string): string {
+  const l = LAENDER.find((x) => x.orte.includes(id));
+  return l ? t('land.gehoert', { land: l.name, orte: l.orte.map((x) => ort(D, x).name).join(', ') }) + '<br>' : '';
+}
+
+function laenderTafel(st: Spielstand): string {
+  const zeile = (l: { name: string; orte: string[] }) => `<li><b>${l.name}</b>: ${l.orte.map((id) => (st.besitz[id] ? '✓ ' : '') + ort(D, id).name).join(', ')}</li>`;
+  const halb = LAENDER.filter((l) => l.orte.some((id) => st.besitz[id]));
+  if (!halb.length) return '';
+  const ganz = beherrschteLaender(st);
+  return `<h3>${t('land.titel')}</h3><p class="hinweis">${t('land.text')}</p><ul class="saga">${halb.map(zeile).join('')}</ul>
+    ${ganz.length ? `<p>${t('land.beherrscht', { liste: ganz.map((l) => l.name).join(', ') })}</p>` : ''}`;
+}
+
 function sagaTafel(st: Spielstand): string {
   const offen = offeneAufgaben(st);
   const zeile = (a: Aufgabe) => `<li>${t('saga.' + a.id)} <small>(${t('saga.stand', { ist: Math.min(a.wert, fortschritt(st, a)), soll: a.wert })}, ${t('saga.lohn', { silber: a.lohn })})</small></li>`;
@@ -394,6 +418,7 @@ function zeigeLejre(): void {
       <input type="range" id="wahl-aus" min="0" max="${maxAus}" value="${Math.min(maxAus, 5)}"></label>
     <button id="ausruesten" ${maxAus ? '' : 'disabled'}>${t('knopf.ausruesten')}</button>
     ${st.lager.schwerter ? `<button id="ausruesten-schwert" class="klein">${t('knopf.ausruestenSchwert', { n: Math.min(st.lager.schwerter, Math.floor(st.leute)) })}</button>` : ''}
+    ${laenderTafel(st)}
     ${sagaTafel(st)}
     <h3>${t('lager.titel', { belegt: lagerBelegt(st.lager), platz: LAGERPLATZ })}</h3>
     ${Object.keys(st.lager).length ? `<table class="tafel lager">${Object.entries(st.lager).map(([w, n]) => `<tr><td>${Math.floor(n)} ${t('ware.' + w)}</td>
