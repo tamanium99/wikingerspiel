@@ -82,7 +82,7 @@ for (const f of JSON.parse(readFileSync(lakePath, 'utf8')).features) {
 }
 
 const wanted = new Set(['Elbe', 'Rhine', 'Rhein', 'Weser', 'Ems', 'Oder', 'Thames', 'Tyne', 'Trent', 'Lek', 'Waal', 'Maas', 'Vistula', 'Wisła', 'Göta älv', 'Glomma',
-  'Seine', 'Loire', 'Garonne', 'Shannon', 'Daugava', 'Neva', 'Svir', 'Volkhov', 'Msta', 'Dnipro', 'Tevere', 'Rhône', 'Guadalquivir']);
+  'Seine', 'Loire', 'Garonne', 'Shannon', 'Daugava', 'Neva', 'Svir', 'Volkhov', 'Msta', 'Dnipro', 'Tevere', 'Rhône', 'Guadalquivir', 'Mosel', 'Tajo', 'Tejo']);
 const rivers = [];
 for (const f of JSON.parse(readFileSync(riverPath, 'utf8')).features) {
   const name = f.properties.name || f.properties.name_en || '';

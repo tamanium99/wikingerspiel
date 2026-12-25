@@ -3,9 +3,10 @@ import { DATEN as D, ort, weg } from '../core/daten';
 import { punktAufWeg } from '../core/geo';
 import {
   type Absicht, absichtenFuer, aktuelleBeute, ergaenzen, fahrtDauer, kannHandeln, kannSchiffBauen, kriegerAusruesten, losfahren, type Meldung,
-  neuesSpiel, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
+  daheimVerkaufen, neuesSpiel, schaetzung, schiffBauen, siedlerNahrung, type Spielstand, vorspulen,
 } from '../core/regeln';
 import { t } from '../i18n/text';
+import { angebot, faktor, kaufpreis, LAGERPLATZ, lagerBelegt, lejrePreis, verkaufspreis, WAREN } from '../core/handel';
 import { type Ablage, alsDateiSichern, ausDateiLaden, laden, speichern } from '../speicher';
 import { Karte, type OrtBild, type SchiffAnzeige } from './karte';
 
@@ -53,16 +54,27 @@ function dauerText(ms: number): string {
 function meldungText(m: Meldung): string {
   const name = (id: string) => ort(D, id).name;
   switch (m.art) {
-    case 'sieg': return t('meldung.sieg', { schiff: m.schiff, ziel: name(m.ziel), verluste: m.verluste, ...m.beute });
+    case 'sieg': return t('meldung.sieg', { schiff: m.schiff, ziel: name(m.ziel), verluste: m.verluste, ...m.beute })
+      + (m.waren && Object.keys(m.waren).length ? ' ' + t('meldung.beuteWaren', { liste: warenListe(m.waren) }) : '');
     case 'knapp': return t('meldung.knapp', { schiff: m.schiff, ziel: name(m.ziel), verluste: m.verluste, ueberlebende: m.ueberlebende });
     case 'totalverlust': return t('meldung.totalverlust', { schiff: m.schiff, ziel: name(m.ziel), mannschaft: m.mannschaft });
-    case 'handel': return t('meldung.handel', { schiff: m.schiff, ziel: name(m.ziel), eisen: m.eisen, silber: m.silber });
+    case 'handel': {
+      const teile: string[] = [];
+      if (m.verkauft && Object.keys(m.verkauft).length) teile.push(t('meldung.verkauft', { liste: warenListe(m.verkauft), silber: m.erloes }));
+      if (m.gekauft && m.gekauft.menge > 0) teile.push(t('meldung.gekauft', { liste: warenListe({ [m.gekauft.ware]: m.gekauft.menge }), silber: m.gekauft.kosten }));
+      return t('meldung.handel', { schiff: m.schiff, ziel: name(m.ziel), was: teile.join(' ') || t('meldung.nichtsGehandelt') });
+    }
     case 'handelAbgelehnt': return t('meldung.handelAbgelehnt', { schiff: m.schiff, ziel: name(m.ziel), silber: m.silber });
     case 'kundschaft': return t('meldung.kundschaft', { schiff: m.schiff, ziel: name(m.ziel), wert: t('schaetzung.' + m.schaetzung) });
-    case 'heimkehr': return t('meldung.heimkehr', { schiff: m.schiff, mannschaft: m.mannschaft });
+    case 'heimkehr': return t('meldung.heimkehr', { schiff: m.schiff, mannschaft: m.mannschaft })
+      + (m.verkauftDaheim ? ' ' + t('meldung.lagerVoll', { silber: m.verkauftDaheim }) : '');
     case 'schiffFertig': return t('meldung.schiffFertig', { schiff: m.schiff });
     case 'siedlung': return t(m.neu ? 'meldung.siedlungNeu' : 'meldung.siedlungMehr', { schiff: m.schiff, ziel: name(m.ziel), siedler: m.siedler });
   }
+}
+
+function warenListe(w: Record<string, number>): string {
+  return Object.entries(w).filter(([, n]) => n > 0).map(([ware, n]) => `${Math.floor(n)} ${t('ware.' + ware)}`).join(', ');
 }
 
 function uhrzeit(ms: number): string {
@@ -144,6 +156,18 @@ function verbindeRegler(id: string, anzeigeId: string, extra?: (v: number) => vo
 }
 
 const gewaehlt: Record<string, Absicht> = {};
+const handelWahl: Record<string, { kaufen: string | null }> = {};
+
+/** Preistafel eines Marktes: was es hier gibt, was hier gefragt ist. */
+function marktTafel(st: Spielstand, id: string): string {
+  const zeile = (w: string, p: number) => `<tr><td>${t('ware.' + w)}</td><td>${p.toFixed(1)}</td></tr>`;
+  const zuHaben = angebot(D, id);
+  const gefragt = WAREN.filter((w) => w !== 'eisen' && faktor(D, id, w) > 1).sort((a, b) => faktor(D, id, b) - faktor(D, id, a));
+  let html = `<p class="hinweis">${t('handel.preiseText')}</p><div class="tafeln">`;
+  html += `<table class="tafel"><tr><th>${t('handel.zuHaben')}</th><th>${t('handel.preis')}</th></tr>${zuHaben.map((w) => zeile(w, kaufpreis(D, st.markt, id, w, st.jetzt))).join('') || `<tr><td colspan="2">–</td></tr>`}</table>`;
+  html += `<table class="tafel"><tr><th>${t('handel.gefragt')}</th><th>${t('handel.preis')}</th></tr>${gefragt.map((w) => zeile(w, verkaufspreis(D, st.markt, id, w, st.jetzt))).join('') || `<tr><td colspan="2">–</td></tr>`}</table>`;
+  return html + '</div>';
+}
 
 function zeigeOrt(id: string): void {
   const st = ablage.stand;
@@ -161,7 +185,6 @@ function zeigeOrt(id: string): void {
     : '';
   let html = `<h2>${o.name}</h2>
     <p>${o.bekannt ? t(o.bekannt) + '<br>' : ''}${kampf}
-    ${o.handel ? t('ort.handelPreis', { preis: o.handel }) + '<br>' : ''}
     ${t('ort.fahrzeit', { zeit: dauerText(fahrtDauer(D, st, id)) })}</p>
     ${absichten.length > 1 ? '' : '<!--'}<div class="wahl">${absichten.map((a) => `<button data-a="${a}" class="${a === absicht ? 'an' : ''}">${t('absicht.' + a)}</button>`).join('')}</div>${absichten.length > 1 ? '' : '-->'}
     <p class="hinweis">${t('absicht.' + absicht + '.text', { ladung: r.schiff.ladung, tage: r.pluendern.handelsSperreTage })}</p>`;
@@ -170,12 +193,24 @@ function zeigeOrt(id: string): void {
     html += `<p class="fehler">${t(sperre)}</p>`;
   } else {
     html += schiffWahl(st);
+    if (absicht === 'handel') html += marktTafel(st, id);
     if (da && absicht === 'handel') {
       const maxSilber = Math.floor(st.silber);
       const vorschlag = Math.min(maxSilber, 150);
-      html += `<label>${t('ort.silberEinsatz')}: <b id="silber-zahl">${vorschlag}</b>
-        <input type="range" id="wahl-silber" min="0" max="${maxSilber}" step="1" value="${vorschlag}"></label>
-        <p id="eisen-erwartet">${t('ort.eisenErwartet', { wert: Math.floor(vorschlag / o.handel!) })}</p>`;
+      const hw = handelWahl[id] ??= { kaufen: angebot(D, id)[0] ?? null };
+      html += `<h3>${t('handel.mitnehmen')}</h3>
+        <label>${t('ort.silberEinsatz')}: <b id="silber-zahl">${vorschlag}</b>
+        <input type="range" id="wahl-silber" min="0" max="${maxSilber}" step="1" value="${vorschlag}"></label>`;
+      const vorrat = WAREN.map((w) => [w, w === 'eisen' ? Math.floor(st.eisen) : st.lager[w] ?? 0] as const).filter(([, n]) => n > 0);
+      for (const [w, n] of vorrat) {
+        const max = Math.min(n, r.schiff.ladung);
+        html += `<label>${t('handel.verkaufe', { ware: t('ware.' + w) })}: <b id="vk-${w}-zahl">0</b> / ${n}
+          <input type="range" class="verkauf" data-ware="${w}" id="vk-${w}" min="0" max="${max}" value="0"></label>`;
+      }
+      html += `<label>${t('handel.kaufe')} <select id="wahl-kaufen">
+        <option value="">${t('handel.nichts')}</option>
+        ${angebot(D, id).map((w) => `<option value="${w}" ${hw.kaufen === w ? 'selected' : ''}>${t('ware.' + w)}</option>`).join('')}
+        </select></label>`;
     }
     if (da) {
       const vorschlag = absicht === 'ueberfall' ? r.schiff.mannschaftHoechstens : absicht === 'handel' ? 10 : r.kundschaft.mannschaftMindestens;
@@ -190,14 +225,19 @@ function zeigeOrt(id: string): void {
     zeigeOrt(id);
   }));
   verbindeRegler('wahl-mann', 'mann-zahl');
-  verbindeRegler('wahl-silber', 'silber-zahl', (v) => {
-    $('#eisen-erwartet').textContent = t('ort.eisenErwartet', { wert: Math.floor(v / o.handel!) });
+  verbindeRegler('wahl-silber', 'silber-zahl');
+  document.querySelectorAll<HTMLInputElement>('#blatt input.verkauf').forEach((el) => verbindeRegler(el.id, el.id + '-zahl'));
+  document.getElementById('wahl-kaufen')?.addEventListener('change', (e) => {
+    handelWahl[id] = { kaufen: (e.target as HTMLSelectElement).value || null };
   });
   document.getElementById('los')?.addEventListener('click', () => {
     const schiff = Number(($('#wahl-schiff') as HTMLInputElement).value);
     const mann = Number(($('#wahl-mann') as HTMLInputElement).value);
     const silber = absicht === 'handel' ? Number(($('#wahl-silber') as HTMLInputElement).value) : 0;
-    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber))) return;
+    const verkaufen: Record<string, number> = {};
+    document.querySelectorAll<HTMLInputElement>('#blatt input.verkauf').forEach((el) => { verkaufen[el.dataset.ware!] = Number(el.value); });
+    const kaufen = absicht === 'handel' ? (($('#wahl-kaufen') as HTMLSelectElement | null)?.value || null) : null;
+    if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber, 0, { verkaufen, kaufen }))) return;
     blattSchliessen();
     aktualisieren();
   });
@@ -265,6 +305,11 @@ function zeigeLejre(): void {
     <label>Anzahl: <b id="aus-zahl">${Math.min(maxAus, 5)}</b>
       <input type="range" id="wahl-aus" min="0" max="${maxAus}" value="${Math.min(maxAus, 5)}"></label>
     <button id="ausruesten" ${maxAus ? '' : 'disabled'}>${t('knopf.ausruesten')}</button>
+    ${st.lager.schwerter ? `<button id="ausruesten-schwert" class="klein">${t('knopf.ausruestenSchwert', { n: Math.min(st.lager.schwerter, Math.floor(st.leute)) })}</button>` : ''}
+    <h3>${t('lager.titel', { belegt: lagerBelegt(st.lager), platz: LAGERPLATZ })}</h3>
+    ${Object.keys(st.lager).length ? `<table class="tafel lager">${Object.entries(st.lager).map(([w, n]) => `<tr><td>${Math.floor(n)} ${t('ware.' + w)}</td>
+      <td><button class="klein daheim-vk" data-ware="${w}">${t('knopf.daheimVerkaufen', { preis: lejrePreis(w) })}</button></td></tr>`).join('')}</table>
+      <p class="hinweis">${t('lager.text')}</p>` : `<p class="hinweis">${t('lager.leer')}</p>`}
     <h3>${t('lejre.schiffBauen')}</h3>
     <p>${t('lejre.schiffText', { silber: k.silber, eisen: k.eisen, leute: k.leute, stunden: r.schiff.bauzeitStunden })}</p>
     <button id="bauen" class="haupt" ${bauGrund ? 'disabled' : ''}>${t('knopf.schiffBauen')}</button>
@@ -276,6 +321,16 @@ function zeigeLejre(): void {
     if (fehlerZeigen(kriegerAusruesten(D, ablage.stand, Number(($('#wahl-aus') as HTMLInputElement).value)))) return;
     aktualisieren(); zeigeLejre();
   });
+  document.getElementById('ausruesten-schwert')?.addEventListener('click', () => {
+    const n = Math.min(ablage.stand.lager.schwerter ?? 0, Math.floor(ablage.stand.leute));
+    if (fehlerZeigen(kriegerAusruesten(D, ablage.stand, n, true))) return;
+    aktualisieren(); zeigeLejre();
+  });
+  document.querySelectorAll<HTMLButtonElement>('#blatt .daheim-vk').forEach((b) => b.addEventListener('click', () => {
+    const w = b.dataset.ware!;
+    if (fehlerZeigen(daheimVerkaufen(ablage.stand, w, ablage.stand.lager[w] ?? 0))) return;
+    aktualisieren(); zeigeLejre();
+  }));
   $('#bauen').addEventListener('click', () => {
     if (fehlerZeigen(schiffBauen(D, ablage.stand))) return;
     aktualisieren(); zeigeLejre();

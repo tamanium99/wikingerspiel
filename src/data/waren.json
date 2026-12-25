@@ -1,0 +1,27 @@
+{
+  "hinweis": "Waren der Wikingerzeit. basis = Silber pro Teil an einem gewöhnlichen Markt. Bei den Orten steht pro Ware ein Faktor: unter 1 = dort billig zu haben (Herkunft), über 1 = dort gefragt.",
+  "waren": [
+    { "id": "eisen", "basis": 2.5 },
+    { "id": "pelze", "basis": 6 },
+    { "id": "bernstein", "basis": 8 },
+    { "id": "wein", "basis": 5 },
+    { "id": "tuch", "basis": 4 },
+    { "id": "salz", "basis": 2 },
+    { "id": "schwerter", "basis": 25 },
+    { "id": "walrossbein", "basis": 10 },
+    { "id": "speckstein", "basis": 3 },
+    { "id": "perlen", "basis": 3 },
+    { "id": "honig", "basis": 4 }
+  ],
+  "markt": {
+    "schwankung": 0.2,
+    "periodeTageMin": 6,
+    "periodeTageMax": 14,
+    "druckProTeil": 0.002,
+    "druckHalbwertTage": 3,
+    "aufschlagKauf": 1.1,
+    "abschlagVerkauf": 0.9,
+    "lejreFaktor": 0.7
+  },
+  "lager": { "platz": 1500 }
+}

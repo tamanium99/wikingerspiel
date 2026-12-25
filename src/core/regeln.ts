@@ -3,6 +3,7 @@
 // nach langer Abwesenheit genau dasselbe ergibt wie das Zuschauen.
 import { type Beute, type Daten, ort, weg } from './daten';
 import { weglaengeKm } from './geo';
+import { istMarkt, kaufen, LAGERPLATZ, wirdAngeboten, lagerBelegt, lejrePreis, type MarktLage, verkaufen } from './handel';
 
 const STUNDE = 3_600_000;
 const TAG = 24 * STUNDE;
@@ -10,7 +11,9 @@ const SCHRITT = 10 * 60_000; // höchstens 10 Minuten am Stück rechnen
 
 export type Auftrag =
   | { art: 'ueberfall' | 'kundschaft'; ziel: string; abfahrt: number; ankunft: number; dauer: number }
-  | { art: 'handel'; ziel: string; abfahrt: number; ankunft: number; dauer: number; silber: number }
+  | { art: 'handel'; ziel: string; abfahrt: number; ankunft: number; dauer: number; silber: number;
+      /** Waren aus dem Lager, die dort verkauft werden */ verkaufen: Record<string, number>;
+      /** Ware, die dort für das Silber gekauft wird (oder keine) */ kaufen: string | null }
   | { art: 'siedeln'; ziel: string; abfahrt: number; ankunft: number; dauer: number; siedler: number };
 
 export interface Schiff {
@@ -21,6 +24,8 @@ export interface Schiff {
   auftrag: Auftrag | null;
   heimkehr: number; // nur bei heimfahrt
   ladung: Beute;
+  /** Waren an Bord (Pelze, Wein …), Eisen zählt zur Ladung oben */
+  waren: Record<string, number>;
   bauFertig: number; // nur bei imBau
 }
 
@@ -35,13 +40,13 @@ export interface ZielZustand {
 }
 
 export type Meldung =
-  | { zeit: number; art: 'sieg'; schiff: string; ziel: string; verluste: number; beute: Beute }
+  | { zeit: number; art: 'sieg'; schiff: string; ziel: string; verluste: number; beute: Beute; waren: Record<string, number> }
   | { zeit: number; art: 'knapp'; schiff: string; ziel: string; verluste: number; ueberlebende: number }
   | { zeit: number; art: 'totalverlust'; schiff: string; ziel: string; mannschaft: number }
-  | { zeit: number; art: 'handel'; schiff: string; ziel: string; eisen: number; silber: number }
+  | { zeit: number; art: 'handel'; schiff: string; ziel: string; verkauft: Record<string, number>; erloes: number; gekauft: { ware: string; menge: number; kosten: number } | null }
   | { zeit: number; art: 'handelAbgelehnt'; schiff: string; ziel: string; silber: number }
   | { zeit: number; art: 'kundschaft'; schiff: string; ziel: string; schaetzung: Exclude<Schaetzung, 'unbekannt'> }
-  | { zeit: number; art: 'heimkehr'; schiff: string; mannschaft: number; ladung: Beute }
+  | { zeit: number; art: 'heimkehr'; schiff: string; mannschaft: number; ladung: Beute; waren: Record<string, number>; verkauftDaheim: number }
   | { zeit: number; art: 'schiffFertig'; schiff: string }
   | { zeit: number; art: 'siedlung'; schiff: string; ziel: string; siedler: number; neu: boolean };
 
@@ -63,6 +68,10 @@ export interface Spielstand {
   siedlungen: Record<string, Siedlung>;
   /** Wie bekannt der Häuptling ist. Lockt freiwillige Krieger an. */
   ruhm: number;
+  /** Waren im Lager in Lejre */
+  lager: Record<string, number>;
+  /** Wie stark zuletzt an den Märkten gekauft und verkauft wurde */
+  markt: MarktLage;
   fahrten: number;
   naechsteSchiffNr: number;
   meldungen: Meldung[];
@@ -74,7 +83,7 @@ export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.rando
     version: 2, seed, wuerfe: 0, jetzt,
     leute: s.leute, krieger: s.krieger, nahrung: s.nahrung, eisen: s.eisen, silber: s.silber,
     schiffe: [leeresSchiff(1, d.volk.schiffsnamen[0], 'daheim')],
-    ziele: {}, siedlungen: {}, ruhm: 0, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
+    ziele: {}, siedlungen: {}, ruhm: 0, lager: {}, markt: {}, fahrten: 0, naechsteSchiffNr: 2, meldungen: [],
   };
   return ergaenzen(d, st);
 }
@@ -83,6 +92,12 @@ export function neuesSpiel(d: Daten, jetzt: number, seed = Math.floor(Math.rando
 export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
   st.siedlungen ??= {};
   st.ruhm ??= 0;
+  st.lager ??= {};
+  st.markt ??= {};
+  for (const s of st.schiffe) {
+    s.waren ??= {};
+    if (s.auftrag?.art === 'handel') { s.auftrag.verkaufen ??= {}; s.auftrag.kaufen ??= 'eisen'; }
+  }
   for (const o of d.orte) {
     if ((o.art === 'ort' || o.art === 'nachbar') && !st.ziele[o.id]) {
       st.ziele[o.id] = { anteil: 1, wachsamkeit: 0, seit: st.jetzt, wissen: null, handelsSperreBis: 0 };
@@ -92,7 +107,7 @@ export function ergaenzen(d: Daten, st: Spielstand): Spielstand {
 }
 
 function leeresSchiff(id: number, name: string, zustand: Schiff['zustand']): Schiff {
-  return { id, name, zustand, mannschaft: 0, auftrag: null, heimkehr: 0, ladung: { silber: 0, nahrung: 0, eisen: 0 }, bauFertig: 0 };
+  return { id, name, zustand, mannschaft: 0, auftrag: null, heimkehr: 0, ladung: { silber: 0, nahrung: 0, eisen: 0 }, waren: {}, bauFertig: 0 };
 }
 
 // ---------- Hilfswerte ----------
@@ -135,7 +150,7 @@ function erkunden(d: Daten, st: Spielstand, zielId: string, zeit: number): Exclu
 }
 
 export function kannHandeln(d: Daten, st: Spielstand, zielId: string): string | null {
-  if (!ort(d, zielId).handel) return 'fehler.keinMarkt';
+  if (!istMarkt(ort(d, zielId))) return 'fehler.keinMarkt';
   if (st.ziele[zielId].handelsSperreBis > st.jetzt) return 'fehler.handelGesperrt';
   return null;
 }
@@ -264,7 +279,16 @@ function heimkehren(st: Spielstand, s: Schiff, neu: Meldung[]): void {
   st.silber += s.ladung.silber;
   st.nahrung += s.ladung.nahrung;
   st.eisen += s.ladung.eisen;
-  neu.push({ zeit: s.heimkehr, art: 'heimkehr', schiff: s.name, mannschaft: s.mannschaft, ladung: { ...s.ladung } });
+  // Waren ins Lager. Was keinen Platz findet, wird gleich in Lejre verkauft.
+  let verkauftDaheim = 0;
+  for (const [ware, menge] of Object.entries(s.waren)) {
+    const passt = Math.max(0, Math.min(menge, LAGERPLATZ - lagerBelegt(st.lager)));
+    if (passt > 0) st.lager[ware] = (st.lager[ware] ?? 0) + passt;
+    const rest = menge - passt;
+    if (rest > 0) { const erloes = Math.floor(rest * lejrePreis(ware)); st.silber += erloes; verkauftDaheim += erloes; }
+  }
+  neu.push({ zeit: s.heimkehr, art: 'heimkehr', schiff: s.name, mannschaft: s.mannschaft, ladung: { ...s.ladung }, waren: { ...s.waren }, verkauftDaheim });
+  s.waren = {};
   s.zustand = 'daheim';
   s.mannschaft = 0;
   s.auftrag = null;
@@ -295,11 +319,20 @@ function ueberfallen(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void 
     // Das Schiff fasst eine feste Menge. Zuerst Silber, dann Eisen, dann Nahrung.
     let platz = d.regeln.schiff.ladung;
     const nimm = (menge: number) => { const n = Math.min(platz, Math.floor(menge * beuteAnteil)); platz -= n; return n; };
-    const silber = nimm(voll.silber), eisen = nimm(voll.eisen), nahrung = nimm(voll.nahrung);
+    const silber = nimm(voll.silber), eisen = nimm(voll.eisen);
+    const waren: Record<string, number> = {};
+    let warenVoll = 0, warenGenommen = 0;
+    for (const [ware, menge] of Object.entries(ort(d, a.ziel).beuteWaren ?? {})) {
+      const n = nimm(menge);
+      warenVoll += menge; warenGenommen += n;
+      if (n > 0) waren[ware] = n;
+    }
+    const nahrung = nimm(voll.nahrung);
     s.ladung = { silber, nahrung, eisen };
-    const gesamt = voll.silber + voll.eisen + voll.nahrung;
-    genommen = gesamt > 0 ? (silber + eisen + nahrung) / gesamt : beuteAnteil;
-    neu.push({ zeit, art: 'sieg', schiff: s.name, ziel: a.ziel, verluste, beute: { ...s.ladung } });
+    s.waren = waren;
+    const gesamt = voll.silber + voll.eisen + voll.nahrung + warenVoll;
+    genommen = gesamt > 0 ? (silber + eisen + nahrung + warenGenommen) / gesamt : beuteAnteil;
+    neu.push({ zeit, art: 'sieg', schiff: s.name, ziel: a.ziel, verluste, beute: { ...s.ladung }, waren: { ...waren } });
     st.ruhm += (ort(d, a.ziel).staerke ?? 1) * d.regeln.ruhm.proStaerkeBeiSieg + silber * d.regeln.ruhm.proSilberBeute;
     zurueckSchicken(s);
   } else if (verhaeltnis >= p.knappVerlorenAb) {
@@ -330,16 +363,31 @@ function handeln(d: Daten, st: Spielstand, s: Schiff, neu: Meldung[]): void {
   const a = s.auftrag as Extract<Auftrag, { art: 'handel' }>;
   if (st.ziele[a.ziel].handelsSperreBis > a.ankunft) {
     s.ladung = { silber: a.silber, nahrung: 0, eisen: 0 };
+    s.waren = { ...a.verkaufen };
     neu.push({ zeit: a.ankunft, art: 'handelAbgelehnt', schiff: s.name, ziel: a.ziel, silber: a.silber });
     zurueckSchicken(s);
     return;
   }
   if (ort(d, a.ziel).art === 'ort') erkunden(d, st, a.ziel, a.ankunft);
-  const preis = ort(d, a.ziel).handel!;
-  const eisen = Math.floor(a.silber / preis);
-  const rest = a.silber - Math.round(eisen * preis);
-  s.ladung = { silber: rest, nahrung: 0, eisen };
-  neu.push({ zeit: a.ankunft, art: 'handel', schiff: s.name, ziel: a.ziel, eisen, silber: a.silber - rest });
+  // Erst verkaufen, dann mit allem Silber einkaufen.
+  let silber = a.silber, erloes = 0;
+  const verkauft: Record<string, number> = {};
+  for (const [ware, menge] of Object.entries(a.verkaufen)) {
+    if (menge <= 0) continue;
+    const e = verkaufen(d, st.markt, a.ziel, ware, menge, a.ankunft);
+    erloes += e; silber += e; verkauft[ware] = menge;
+  }
+  let gekauft: { ware: string; menge: number; kosten: number } | null = null;
+  s.waren = {};
+  let eisen = 0;
+  if (a.kaufen) {
+    const k = kaufen(d, st.markt, a.ziel, a.kaufen, silber, d.regeln.schiff.ladung, a.ankunft);
+    silber -= k.kosten;
+    gekauft = { ware: a.kaufen, ...k };
+    if (a.kaufen === 'eisen') eisen = k.menge; else if (k.menge > 0) s.waren[a.kaufen] = k.menge;
+  }
+  s.ladung = { silber, nahrung: 0, eisen };
+  neu.push({ zeit: a.ankunft, art: 'handel', schiff: s.name, ziel: a.ziel, verkauft, erloes, gekauft });
   zurueckSchicken(s);
 }
 
@@ -367,7 +415,7 @@ export function absichtenFuer(d: Daten, zielId: string): Absicht[] {
   if (o.art === 'siedlung') return ['siedeln'];
   if (o.art === 'nachbar') return ['handel'];
   if (o.art !== 'ort') return [];
-  return o.handel ? ['ueberfall', 'handel', 'kundschaft'] : ['ueberfall', 'kundschaft'];
+  return istMarkt(o) ? ['ueberfall', 'handel', 'kundschaft'] : ['ueberfall', 'kundschaft'];
 }
 
 /** Nahrung, die Siedler für den Anfang mitnehmen müssen. */
@@ -377,6 +425,7 @@ export function siedlerNahrung(d: Daten, siedler: number): number {
 
 export function losfahren(
   d: Daten, st: Spielstand, schiffId: number, zielId: string, absicht: Absicht, mannschaft: number, silber = 0, siedler = 0,
+  ware: { verkaufen?: Record<string, number>; kaufen?: string | null } = {},
 ): string | null {
   const s = st.schiffe.find((x) => x.id === schiffId);
   if (!s || s.zustand !== 'daheim') return 'fehler.schiffNichtDa';
@@ -408,11 +457,25 @@ export function losfahren(
   } else {
     const grund = kannHandeln(d, st, zielId);
     if (grund) return grund;
-    silber = Math.floor(silber);
-    if (silber <= 0) return 'fehler.keinSilberGewaehlt';
+    silber = Math.max(0, Math.floor(silber));
+    const verkaufen: Record<string, number> = {};
+    for (const [w, n] of Object.entries(ware.verkaufen ?? {})) if (Math.floor(n) > 0) verkaufen[w] = Math.floor(n);
+    const kaufen = ware.kaufen === undefined ? 'eisen' : ware.kaufen;
+    const menge = Object.values(verkaufen).reduce((x, y) => x + y, 0);
+    if (silber <= 0 && menge === 0) return 'fehler.nichtsZumHandeln';
     if (silber > Math.floor(st.silber)) return 'fehler.zuWenigSilber';
+    if (menge > r.ladung) return 'fehler.zuVielLadung';
+    for (const [w, n] of Object.entries(verkaufen)) {
+      const da = w === 'eisen' ? Math.floor(st.eisen) : st.lager[w] ?? 0;
+      if (n > da) return 'fehler.zuWenigWare';
+    }
+    if (kaufen && !wirdAngeboten(d, zielId, kaufen)) return 'fehler.wareNichtDa';
+    for (const [w, n] of Object.entries(verkaufen)) {
+      if (w === 'eisen') st.eisen -= n;
+      else { st.lager[w] -= n; if (st.lager[w] <= 0) delete st.lager[w]; }
+    }
     st.silber -= silber;
-    s.auftrag = { art: 'handel', ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer, silber };
+    s.auftrag = { art: 'handel', ziel: zielId, abfahrt: st.jetzt, ankunft: st.jetzt + dauer, dauer, silber, verkaufen, kaufen };
   }
   st.krieger -= mannschaft;
   s.mannschaft = mannschaft;
@@ -421,10 +484,19 @@ export function losfahren(
   return null;
 }
 
-export function kriegerAusruesten(d: Daten, st: Spielstand, anzahl: number): string | null {
+export function kriegerAusruesten(d: Daten, st: Spielstand, anzahl: number, mitSchwertern = false): string | null {
   anzahl = Math.floor(anzahl);
   if (anzahl <= 0) return 'fehler.keineAnzahl';
   if (anzahl > Math.floor(st.leute)) return 'fehler.zuWenigLeute';
+  if (mitSchwertern) {
+    // Fränkische Schwerter ersetzen das Eisen: ein Schwert pro Mann
+    if (anzahl > (st.lager.schwerter ?? 0)) return 'fehler.zuWenigSchwerter';
+    st.lager.schwerter -= anzahl;
+    if (st.lager.schwerter <= 0) delete st.lager.schwerter;
+    st.leute -= anzahl;
+    st.krieger += anzahl;
+    return null;
+  }
   const kosten = anzahl * d.regeln.wirtschaft.eisenProKrieger;
   if (kosten > st.eisen) return 'fehler.zuWenigEisen';
   st.eisen -= kosten;
@@ -454,5 +526,16 @@ export function schiffBauen(d: Daten, st: Spielstand): string | null {
   st.naechsteSchiffNr++;
   s.bauFertig = st.jetzt + r.bauzeitStunden * STUNDE;
   st.schiffe.push(s);
+  return null;
+}
+
+/** Verkauft Waren aus dem Lager auf dem kleinen Markt in Lejre (sofort, aber billig). */
+export function daheimVerkaufen(st: Spielstand, ware: string, menge: number): string | null {
+  menge = Math.floor(menge);
+  if (menge <= 0) return 'fehler.keineAnzahl';
+  if (menge > (st.lager[ware] ?? 0)) return 'fehler.zuWenigWare';
+  st.lager[ware] -= menge;
+  if (st.lager[ware] <= 0) delete st.lager[ware];
+  st.silber += Math.floor(menge * lejrePreis(ware));
   return null;
 }

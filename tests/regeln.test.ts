@@ -238,3 +238,36 @@ describe('Ruhm', () => {
     expect(st.krieger).toBeGreaterThan(krieger + 2);
   });
 });
+
+describe('Waren und Lager', () => {
+  it('Pelze in Birka kaufen, ins Lager bringen und in Dorestad teurer verkaufen', () => {
+    const st = neuesSpiel(D, START, 9);
+    st.fahrten = 1; st.silber = 500;
+    expect(losfahren(D, st, 1, 'birka', 'handel', 10, 300, 0, { kaufen: 'pelze' })).toBeNull();
+    vorspulen(D, st, START + 3 * TAG);
+    const pelze = st.lager.pelze;
+    expect(pelze).toBeGreaterThan(50);
+    const silber = st.silber;
+    expect(losfahren(D, st, 1, 'dorestad', 'handel', 10, 0, 0, { verkaufen: { pelze }, kaufen: null })).toBeNull();
+    expect(st.lager.pelze).toBeUndefined();
+    vorspulen(D, st, START + 8 * TAG);
+    expect(st.silber - silber).toBeGreaterThan(300 * 1.3);
+  });
+
+  it('wer viel auf einmal verkauft, bekommt pro Teil weniger', async () => {
+    const { verkaufen } = await import('../src/core/handel');
+    const wenig = verkaufen(D, {}, 'dorestad', 'pelze', 10, START) / 10;
+    const viel = verkaufen(D, {}, 'dorestad', 'pelze', 500, START) / 500;
+    expect(viel).toBeLessThan(wenig);
+  });
+
+  it('Überfälle bringen auch Waren, Schwerter rüsten Krieger ohne Eisen aus', () => {
+    const st = neuesSpiel(D, START, 2);
+    st.fahrten = 1;
+    st.lager.schwerter = 5;
+    const eisen = st.eisen;
+    expect(kriegerAusruesten(D, st, 5, true)).toBeNull();
+    expect(st.eisen).toBe(eisen);
+    expect(st.lager.schwerter).toBeUndefined();
+  });
+});

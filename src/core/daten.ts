@@ -20,6 +20,10 @@ export interface Ort {
   handel?: number;
   /** Textschlüssel, wofür der Ort bekannt ist. */
   bekannt?: string;
+  /** Waren: Faktor auf den Grundpreis (unter 1 billig, wird angeboten; über 1 gefragt). */
+  waren?: Record<string, number>;
+  /** Waren, die bei einem Überfall zu holen sind. */
+  beuteWaren?: Record<string, number>;
   /** Name links vom Ort statt rechts, wenn es sonst zu eng wird. */
   schild?: 'links';
   /** Nur bei Siedlungen: so viele Leute finden dort Platz. */

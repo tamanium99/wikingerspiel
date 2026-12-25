@@ -56,3 +56,9 @@ button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 .wahl { display: flex; gap: 6px; margin: 10px 0 4px; }
 .wahl button { flex: 1; padding: 8px 4px; font-size: 14px; }
 .wahl button.an { background: var(--tinte); color: var(--papier); border-color: var(--tinte); }
+.tafeln { display: flex; gap: 8px; }
+.tafel { border-collapse: collapse; font-size: 13px; flex: 1; }
+.tafel th { text-align: left; border-bottom: 1px solid var(--rand); font-weight: 600; }
+.tafel td { padding: 2px 4px 2px 0; }
+.tafel.lager td:last-child { text-align: right; }
+#blatt button.daheim-vk, #blatt #ausruesten-schwert { margin-top: 4px; }
