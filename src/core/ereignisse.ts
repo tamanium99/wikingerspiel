@@ -7,7 +7,7 @@ import { type Daten, ort } from './daten';
 import { weglaengeKm } from './geo';
 import { LAGERPLATZ, lagerBelegt, lejrePreis } from './handel';
 import { an } from './schalter';
-import { aktuelleBeute, aktuelleWachsamkeit, bevoelkerung, hoechstensSchiffe, type Meldung, type Spielstand, verteidigung, wuerfeln } from './regeln';
+import { aktuelleBeute, aktuelleWachsamkeit, bevoelkerung, hoechstensSchiffe, type Meldung, neuerSchiffsName, type Spielstand, verteidigung, wuerfeln } from './regeln';
 
 const STUNDE = 3_600_000;
 const TAG = 24 * STUNDE;
@@ -341,8 +341,7 @@ function anwenden(d: Daten, st: Spielstand, f: Folgen, zeit: number, ziel?: stri
   if (f.schiff) {
     let n = 0;
     for (let i = 0; i < f.schiff && st.schiffe.length < hoechstensSchiffe(d, st); i++, n++) {
-      const namen = d.volk.schiffsnamen;
-      st.schiffe.push({ id: st.naechsteSchiffNr, name: namen[(st.naechsteSchiffNr - 1) % namen.length], zustand: 'daheim', mannschaft: 0, auftrag: null, heimkehr: 0, ladung: { silber: 0, nahrung: 0, eisen: 0 }, waren: {}, bauFertig: 0 });
+      st.schiffe.push({ id: st.naechsteSchiffNr, name: neuerSchiffsName(d, st), zustand: 'daheim', mannschaft: 0, auftrag: null, heimkehr: 0, ladung: { silber: 0, nahrung: 0, eisen: 0 }, waren: {}, bauFertig: 0 });
       st.naechsteSchiffNr++;
     }
     if (n) echt.schiff = n;

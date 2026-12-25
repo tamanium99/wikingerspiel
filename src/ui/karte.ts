@@ -46,6 +46,14 @@ export class Karte {
   eigene = new Set<string>();
   schiffe: SchiffAnzeige[] = [];
   onOrtGetippt: (id: string) => void = () => {};
+  /** Schiffe schaukeln leicht auf den Wellen (Schalter „effekte“) */
+  wellen = false;
+  /** Ort mit pulsierendem Ring (für Hinweise), null = keiner */
+  private hervor: string | null = null;
+  /** Fertig gemalte Karte ohne Schiffe, damit bewegte Teile billig neu gezeichnet werden */
+  private grund = document.createElement('canvas');
+  private laeuft = false;
+  private zeit = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -161,10 +169,134 @@ export class Karte {
 
   // ---------- Zeichnen ----------
 
+  /** Einen Ort mit pulsierendem Ring zeigen (null: keinen). */
+  hervorheben(id: string | null): void {
+    if (this.hervor === id) return;
+    this.hervor = id;
+    this.zeichnen();
+  }
+
+  /** Sanft so schwenken und zoomen, dass alle genannten Orte zu sehen sind. */
+  hinfahren(ids: string[], dauerMs = 1200): void {
+    const lagen = ids.map((id) => this.orte.find((o) => o.id === id)?.lage).filter((l): l is LatLon => !!l);
+    if (!lagen.length) return;
+    const breite = this.canvas.clientWidth - 120, hoehe = this.canvas.clientHeight - 160;
+    const lat = lagen.map((l) => l[0]), lon = lagen.map((l) => l[1]);
+    const w = Math.min(...lon), e = Math.max(...lon), s = Math.min(...lat), n = Math.max(...lat);
+    const zielZoom = Math.min(this.zoom, breite / Math.max(0.5, (e - w) * KX), hoehe / Math.max(0.5, n - s));
+    const von = { m: [...this.mitte] as Punkt, z: this.zoom };
+    const zu = { m: [(w + e) / 2, (s + n) / 2] as Punkt, z: Math.max(this.kleinsterZoom(), zielZoom) };
+    const t0 = performance.now();
+    const schritt = (t: number) => {
+      const a = Math.min(1, (t - t0) / dauerMs), k = a < 0.5 ? 2 * a * a : 1 - Math.pow(-2 * a + 2, 2) / 2;
+      this.zoom = von.z * Math.pow(zu.z / von.z, k);
+      this.mitte = [von.m[0] + (zu.m[0] - von.m[0]) * k, von.m[1] + (zu.m[1] - von.m[1]) * k];
+      this.zeichnen();
+      if (a < 1) requestAnimationFrame(schritt);
+    };
+    requestAnimationFrame(schritt);
+  }
+
+  /** Wo ein Ort gerade auf dem Bildschirm liegt (Pixel in der Karte), oder null. */
+  bildPunkt(id: string): [number, number] | null {
+    const o = this.orte.find((x) => x.id === id);
+    return o ? this.nachBild(o.lage[0], o.lage[1]) : null;
+  }
+
   zeichnen(): void {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    // Alles Ruhende auf eine zweite Leinwand malen, Schiffe und Ring kommen danach obendrauf
+    const haupt = this.ctx;
+    const skala = this.canvas.width / w;
+    if (this.grund.width !== this.canvas.width || this.grund.height !== this.canvas.height) {
+      this.grund.width = this.canvas.width; this.grund.height = this.canvas.height;
+    }
+    const g = this.grund.getContext('2d');
+    if (g) { g.setTransform(skala, 0, 0, skala, 0, 0); this.ctx = g; }
+    try { this.grundZeichnen(w, h); } finally { this.ctx = haupt; }
+    this.obenZeichnen();
+    this.anstossen();
+  }
+
+  /** Bewegte Teile: Schiffe, Ring, Rand und Windrose über die fertige Karte. */
+  private obenZeichnen(): void {
     const { ctx } = this;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
+    this.zeit = performance.now();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.grund, 0, 0);
+    ctx.restore();
+    for (const s of this.schiffe) {
+      // eine Flotte: weitere Schiffe leicht versetzt dahinter
+      for (let i = Math.min(s.anzahl, 4) - 1; i > 0; i--) this.schiffZeichnen(s, -i * 9, i * 7);
+      this.schiffZeichnen(s);
+    }
+    this.ringZeichnen(w, h);
+    this.schattenRand(w, h);
+    this.windrose(w, h);
+  }
+
+  private braucht(): boolean {
+    return (this.wellen && this.schiffe.length > 0) || !!this.hervor;
+  }
+
+  /** Bewegung: höchstens etwa 25 Bilder pro Sekunde, nur solange etwas schaukelt oder pulsiert. */
+  private anstossen(): void {
+    if (this.laeuft || !this.braucht()) return;
+    this.laeuft = true;
+    let letzt = 0;
+    const schritt = (t: number) => {
+      if (!this.braucht()) { this.laeuft = false; return; }
+      if (t - letzt > 38 && !document.hidden) { letzt = t; this.obenZeichnen(); }
+      requestAnimationFrame(schritt);
+    };
+    requestAnimationFrame(schritt);
+  }
+
+  /** Pulsierender Ring um den hervorgehobenen Ort; liegt er außerhalb, ein Pfeil am Rand. */
+  private ringZeichnen(w: number, h: number): void {
+    if (!this.hervor) return;
+    const p = this.bildPunkt(this.hervor);
+    if (!p) return;
+    const { ctx } = this;
+    const [x, y] = p;
+    const t = this.zeit / 1000;
+    ctx.save();
+    const rand = 28;
+    if (x < 0 || y < 0 || x > w || y > h) {
+      const cx = Math.max(rand, Math.min(w - rand, x)), cy = Math.max(rand, Math.min(h - rand, y));
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.atan2(y - cy, x - cx));
+      ctx.translate(Math.sin(t * 5) * 4, 0);
+      ctx.fillStyle = '#f2c14e'; ctx.strokeStyle = '#5a1a10'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -12); ctx.lineTo(-4, 0); ctx.lineTo(-10, 12); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    for (const k of [0, 0.5]) {
+      const a = (t * 0.7 + k) % 1;
+      ctx.strokeStyle = `rgba(242,193,78,${(1 - a) * 0.95})`;
+      ctx.lineWidth = 1 + 3 * (1 - a);
+      ctx.beginPath(); ctx.arc(x, y, 14 + a * 34, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(156,31,20,0.9)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, 17, 0, Math.PI * 2); ctx.stroke();
+    // hüpfender Pfeil über dem Ort
+    const py = y - 46 - Math.abs(Math.sin(t * 3)) * 8;
+    ctx.fillStyle = '#f2c14e'; ctx.strokeStyle = '#5a1a10'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, py + 14); ctx.lineTo(x - 11, py); ctx.lineTo(x - 4, py); ctx.lineTo(x - 4, py - 10);
+    ctx.lineTo(x + 4, py - 10); ctx.lineTo(x + 4, py); ctx.lineTo(x + 11, py); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  private grundZeichnen(w: number, h: number): void {
+    const { ctx } = this;
     this.begrenzen();
     ctx.fillStyle = FARBE.rand;
     ctx.fillRect(0, 0, w, h);
@@ -185,13 +317,6 @@ export class Karte {
     this.linienZeichnen(w, h);
     this.wegeZeichnen();
     this.orteZeichnen(w, h);
-    for (const s of this.schiffe) {
-      // eine Flotte: weitere Schiffe leicht versetzt dahinter
-      for (let i = Math.min(s.anzahl, 4) - 1; i > 0; i--) this.schiffZeichnen(s, -i * 9, i * 7);
-      this.schiffZeichnen(s);
-    }
-    this.schattenRand(w, h);
-    this.windrose(w, h);
   }
 
   private linienZeichnen(w: number, h: number): void {
@@ -396,6 +521,18 @@ export class Karte {
       ctx.beginPath(); ctx.moveTo(-6 * g, seite * 2 * g); ctx.quadraticCurveTo(-16 * g, seite * 4 * g, -26 * g, seite * 7 * g); ctx.stroke();
     }
     ctx.restore();
+    if (this.wellen) {
+      // leichter Wellengang: auf und ab, ein wenig schaukeln, kleine Wellen am Rumpf
+      const phase = this.zeit / 650 + versatzX * 0.37 + s.lage[1] * 5;
+      ctx.translate(0, Math.sin(phase) * 1.6 * g);
+      ctx.rotate(Math.sin(phase * 0.8 + 1) * 0.06);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 1;
+      const v = ((this.zeit / 900) % 1) * 6;
+      for (const dx of [-12, 2]) {
+        ctx.beginPath(); ctx.arc((dx + v) * g, 6 * g, 3 * g, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      }
+    }
     ctx.scale(links ? -g : g, g);
     // Rumpf mit Drachenkopf vorn und Schwanz hinten
     ctx.fillStyle = '#5b3a1e';

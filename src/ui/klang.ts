@@ -1,7 +1,7 @@
 // Geräusche, selbst erzeugt im Browser (WebAudio). Keine fremden Tondateien.
 // Benutzung: klang('horn'). Ton an/aus wird im Browser gemerkt.
 
-export type KlangName = 'horn' | 'klirren' | 'pfeil' | 'treffer' | 'sieg' | 'niederlage' | 'flucht' | 'ruf' | 'klick';
+export type KlangName = 'horn' | 'klirren' | 'pfeil' | 'treffer' | 'sieg' | 'niederlage' | 'flucht' | 'ruf' | 'klick' | 'muenzen' | 'glocke' | 'saga' | 'tippen';
 
 const SPEICHER = 'wikinger.ton';
 let ac: AudioContext | null = null;
@@ -64,6 +64,35 @@ export function klang(name: KlangName, laut = 1): void {
     case 'pfeil': pfeil(a, t0, laut); break;
     case 'treffer': dumpf(a, t0, laut); break;
     case 'klick': piep(a, t0, 900, 0.035, 0.05 * laut); break;
+    case 'tippen': zupfen(a, t0, 392, 0.25, 0.12 * laut); break;
+    case 'muenzen': // Silber klimpert: viele kleine helle Schläge, zufällig verteilt
+      for (let i = 0; i < 9; i++) muenze(a, t0 + i * 0.055 + Math.random() * 0.04, laut * (1 - i * 0.06));
+      break;
+    case 'glocke': for (const [f, v, l] of [[523, 0, 1], [784, 0.02, 0.5], [1046, 0.03, 0.3]] as const) zupfen(a, t0 + v, f, 1.6, 0.11 * l * laut); break;
+    case 'saga': // aufsteigende Harfe: d, f, a, d
+      [294, 349, 440, 587, 880].forEach((f, i) => zupfen(a, t0 + i * 0.11, f, 1.2, 0.14 * laut));
+      break;
+  }
+}
+
+/** Gezupfte Saite oder Glocke: Ton mit schnellem Anschlag und langem Ausklang. */
+function zupfen(a: AudioContext, t0: number, f: number, dauer: number, laut: number): void {
+  for (const [mal, anteil] of [[1, 1], [2, 0.35], [3, 0.12]] as const) {
+    const o = a.createOscillator();
+    o.type = mal === 1 ? 'triangle' : 'sine'; o.frequency.value = f * mal;
+    const g = huelle(a, t0, 0.004, 0, dauer / mal, laut * anteil);
+    o.connect(g); g.connect(ziel()); o.start(t0); o.stop(t0 + dauer + 0.1);
+  }
+}
+
+/** Eine Silbermünze fällt auf andere. */
+function muenze(a: AudioContext, t0: number, laut: number): void {
+  const grund = 2600 + Math.random() * 1600;
+  for (const [mal, dauer, anteil] of [[1, 0.12, 1], [1.52, 0.08, 0.6], [2.4, 0.05, 0.35]] as const) {
+    const o = a.createOscillator();
+    o.type = 'sine'; o.frequency.value = grund * mal;
+    const g = huelle(a, t0, 0.001, 0, dauer, 0.05 * laut * anteil);
+    o.connect(g); g.connect(ziel()); o.start(t0); o.stop(t0 + dauer + 0.05);
   }
 }
 

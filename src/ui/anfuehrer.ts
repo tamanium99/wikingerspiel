@@ -28,6 +28,14 @@ function stufeText(a: Anfuehrer): string {
   return t('anfuehrer.zeile', { stufe: stufe(a), erfahrung: a.erfahrung, bis: bis === null ? '' : t('anfuehrer.bis', { n: bis }) });
 }
 
+/** „1 Schiff(e) und 1 Anführer“, ohne Teile mit 0 */
+function vorteilListe(v: { schiffe: number; anfuehrer: number }): string {
+  const teile: string[] = [];
+  if (v.schiffe) teile.push(t('vorteil.schiffe', { n: v.schiffe }));
+  if (v.anfuehrer) teile.push(t('vorteil.anfuehrer', { n: v.anfuehrer }));
+  return teile.join(t('vorteil.und'));
+}
+
 export function titelName(r: number): string {
   const s = titelStufe(r);
   const name = t('titel.' + s.id);
@@ -42,7 +50,7 @@ export function anfuehrerMeldung(m: Meldung): string | null {
     case 'titel': {
       const s = titelStufe(m.rang);
       return t('meldung.titel', { titel: titelName(m.rang), silber: m.silber })
-        + (s.schiffe || s.anfuehrer ? ' ' + t('meldung.titelVorteil', { schiffe: s.schiffe, anfuehrer: s.anfuehrer }) : '');
+        + (s.schiffe || s.anfuehrer ? ' ' + t('meldung.titelVorteil', { liste: vorteilListe(s) }) : '');
     }
     default: return null;
   }
@@ -64,7 +72,7 @@ export function titelTafel(st: Spielstand): string {
     <p class="hinweis">${t('titel.text')}</p>
     <p>${t('titel.naechster', { titel: titelName(rang(st) + 1) })}</p>
     ${zeilen.length ? `<ul class="saga">${zeilen.join('')}</ul>` : `<p>${t('titel.allesDa')}</p>`}
-    ${v.schiffe || v.anfuehrer ? `<p class="hinweis">${t('titel.vorteil', v)}</p>` : ''}`;
+    ${v.schiffe || v.anfuehrer ? `<p class="hinweis">${t('titel.vorteil', { liste: vorteilListe(v) })}</p>` : ''}`;
 }
 
 /** Abschnitt Anführer im Heimatfenster */

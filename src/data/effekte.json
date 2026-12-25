@@ -1,0 +1,10 @@
+{
+  "_hinweis": "Werte für Freude-Effekte und Hinweise (nur Anzeige, keine Spielregeln). Zeiten in Millisekunden.",
+  "hochzaehlenMs": 1100,
+  "leuchtenMs": 1800,
+  "schwelle": { "res.silber": 5, "res.ruhm": 2, "res.krieger": 3, "res.leute": 5, "res.nahrung": 25, "res.eisen": 5 },
+  "meldungDauerMs": 4600,
+  "meldungenHoechstens": 3,
+  "muenzenFliegen": 9,
+  "funken": 16
+}

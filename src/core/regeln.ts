@@ -852,6 +852,17 @@ export function kannSchiffBauen(d: Daten, st: Spielstand): string | null {
   return null;
 }
 
+/** Name für ein neues Schiff, den gerade kein eigenes Schiff trägt (sonst mit Zahl: „Seewolf II“). */
+export function neuerSchiffsName(d: Daten, st: Spielstand): string {
+  const namen = d.volk.schiffsnamen;
+  const belegt = new Set(st.schiffe.map((s) => s.name));
+  const frei = [...namen.slice((st.naechsteSchiffNr - 1) % namen.length), ...namen].find((n) => !belegt.has(n));
+  if (frei) return frei;
+  const grund = namen[(st.naechsteSchiffNr - 1) % namen.length];
+  const zahl = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  return zahl.map((z) => `${grund} ${z}`).find((n) => !belegt.has(n)) ?? `${grund} ${st.naechsteSchiffNr}`;
+}
+
 export function schiffBauen(d: Daten, st: Spielstand): string | null {
   const grund = kannSchiffBauen(d, st);
   if (grund) return grund;
@@ -859,8 +870,7 @@ export function schiffBauen(d: Daten, st: Spielstand): string | null {
   st.silber -= r.kosten.silber;
   st.eisen -= r.kosten.eisen;
   st.leute -= r.kosten.leute;
-  const namen = d.volk.schiffsnamen;
-  const s = leeresSchiff(st.naechsteSchiffNr, namen[(st.naechsteSchiffNr - 1) % namen.length], 'imBau');
+  const s = leeresSchiff(st.naechsteSchiffNr, neuerSchiffsName(d, st), 'imBau');
   st.naechsteSchiffNr++;
   s.bauFertig = st.jetzt + r.bauzeitStunden * STUNDE;
   st.schiffe.push(s);

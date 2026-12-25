@@ -12,5 +12,8 @@
   "aufstellung": true,
   "schlachtKlang": true,
   "schlachtEffekte": true,
-  "schlachtKamera": true
+  "schlachtKamera": true,
+  "einstieg": true,
+  "kartenKlang": true,
+  "effekte": true
 }

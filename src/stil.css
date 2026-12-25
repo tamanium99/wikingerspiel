@@ -158,6 +158,11 @@ label.haken input { width: 22px; height: 22px; accent-color: var(--rot); }
 #schlacht .s-chip-art, #schlacht .s-chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #schlacht .s-chip img { width: 30px; height: 30px; flex: 0 0 auto; }
 #schlacht .s-befehle button { min-width: 0; }
+/* Handy: Truppenart kleiner und notfalls getrennt, damit „Bogenschützen“ ganz zu lesen ist */
+@media (max-width: 819px) {
+  #schlacht .s-chip img { width: 22px; height: 22px; }
+  #schlacht .s-chip-art { font-size: 11px; white-space: normal; hyphens: auto; overflow-wrap: anywhere; line-height: 1.15; }
+}
 /* Breiter Bildschirm: Feld links, Bedienung rechts */
 @media (min-width: 820px) and (min-aspect-ratio: 1/1) {
   #schlacht { grid-template-columns: minmax(0, 1fr) 330px; grid-template-areas: "oben oben" "feld seite"; grid-template-rows: auto minmax(0, 1fr); }

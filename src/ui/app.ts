@@ -18,6 +18,8 @@ import { anfuehrerVon, wirkung } from '../core/anfuehrer';
 import { kannWinterlager, naheWinterlager, SCHUTZGELD, schutzgeldSumme, tributAktiv, tributProTag, WINTERLAGER, winterlager, winterlagerSetzen } from '../core/schutzgeld';
 import { an } from '../core/schalter';
 import { entscheidungKnopf, entscheidungZeigen, ereignisMeldungText, ereignisseVerbinden, friedenHinweis } from './ereignisse';
+import { abfahrt, effekteVerbinden, feiern, leisteFeld } from './effekte';
+import { einstellungenHtml, einstellungenVerbinden, einstiegAktiv, einstiegVerbinden } from './einstieg';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 const TESTMODUS = new URLSearchParams(location.search).has('test');
@@ -119,10 +121,11 @@ function leisteZeichnen(st: Spielstand): void {
   const werte: [string, number][] = [
     ['res.leute', st.leute], ['res.krieger', st.krieger], ['res.nahrung', st.nahrung], ['res.eisen', st.eisen], ['res.silber', st.silber], ['res.ruhm', st.ruhm],
   ];
-  $('#leiste').innerHTML = werte.map(([k, v]) => `<div><small>${t(k)}</small><b>${Math.floor(v)}</b></div>`).join('')
+  $('#leiste').innerHTML = werte.map(([k, v]) => leisteFeld(k, v, t(k))).join('')
     + (titelKurz(st) ? `<div class="titel-leiste"><small>${t('res.titel')}</small><b>${titelKurz(st)}</b></div>` : '');
 }
 
+let letzteSchiffe = '';
 function schiffeZeichnen(st: Spielstand): void {
   const zeilen = st.schiffe.map((s) => {
     let text = t('schiff.daheim');
@@ -140,7 +143,9 @@ function schiffeZeichnen(st: Spielstand): void {
     if (s.verband?.length) text += ' ' + t('schiff.flotte', { n: s.verband.length + 1 });
     return `<div class="schiff ${s.zustand}"><b>${s.name}</b> ${text}${mann}${knoepfe}</div>`;
   });
-  $('#schiffe').innerHTML = zeilen.join('') || `<div class="schiff">${t('schiff.keine')}</div>`;
+  // Nur neu aufbauen, wenn sich etwas geändert hat: sonst geht ein langsamer Fingertipp auf „Schlacht führen“ verloren
+  const schiffeHtml = zeilen.join('') || `<div class="schiff">${t('schiff.keine')}</div>`;
+  if (schiffeHtml !== letzteSchiffe) { $('#schiffe').innerHTML = schiffeHtml; letzteSchiffe = schiffeHtml; }
 
   const anzeigen: SchiffAnzeige[] = [];
   for (const s of st.schiffe) {
@@ -299,7 +304,7 @@ function zeigeOrt(id: string): void {
       if (absicht === 'erobern') {
         const g = mindestGarnison(D, id);
         html += `<label>${t('ort.garnison')}: <b id="garnison-zahl">${g}</b>
-          <input type="range" id="wahl-garnison" min="${g}" max="${r.schiff.mannschaftHoechstens - r.schiff.mannschaftMindestens}" value="${g}"></label>
+          <input type="range" id="wahl-garnison" min="${g}" max="${Math.max(g, r.schiff.mannschaftHoechstens * Math.max(1, imHafen) - r.schiff.mannschaftMindestens)}" value="${g}"></label>
           <p class="hinweis">${t('ort.erobernKosten', { silber: r.staedte.kostenSilberProStaerke * (o.staerke ?? 1), min: g })}</p>`;
       }
       if (absicht === 'ueberfall' || absicht === 'erobern') html += `<label class="haken"><input type="checkbox" id="wahl-selbst" ${ablage.einstellungen.selbstKaempfen ? 'checked' : ''}> ${t('ort.selbstKaempfen')}</label>`;
@@ -344,6 +349,7 @@ function zeigeOrt(id: string): void {
     if (absicht === 'ueberfall' || absicht === 'erobern') ablage.einstellungen.selbstKaempfen = selbst;
     const garnison = absicht === 'erobern' ? Number(($('#wahl-garnison') as HTMLInputElement).value) : 0;
     if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, absicht, mann, silber, 0, { verkaufen, kaufen, selbst, garnison, begleiter, anfuehrer: gewaehlterAnfuehrer() }))) return;
+    abfahrt();
     blattSchliessen();
     aktualisieren();
   });
@@ -386,6 +392,7 @@ function zeigeSiedlung(id: string): void {
     const mann = Number(($('#wahl-mann') as HTMLInputElement).value);
     const siedler = Number(($('#wahl-siedler') as HTMLInputElement).value);
     if (fehlerZeigen(losfahren(D, ablage.stand, schiff, id, 'siedeln', mann, 0, siedler))) return;
+    abfahrt();
     blattSchliessen();
     aktualisieren();
   });
@@ -512,10 +519,12 @@ function zeigeBericht(meldungen: Meldung[], titel: string, zusatz = ''): void {
   const html = `<h2>${titel}</h2>${zusatz ? `<p>${zusatz}</p>` : ''}${liste}
     <hr><h3>${t('einstellung.titel')}</h3>
     <label class="haken"><input type="checkbox" id="welt-anhalten" ${ablage.einstellungen.weltAnhalten ? 'checked' : ''}> ${t('einstellung.weltAnhalten')}</label>
+    ${einstellungenHtml()}
     <p>${t('volk.jetzt', { volk: D.volk.name })}</p>
     <button id="neu" class="klein">${t('knopf.neuesSpiel')}</button>
     <p class="quelle">${t('quelle')}</p>`;
   blattOeffnen(html, () => {});
+  einstellungenVerbinden();
   $<HTMLInputElement>('#welt-anhalten').addEventListener('change', (e) => {
     ablage.einstellungen.weltAnhalten = (e.target as HTMLInputElement).checked;
     speichern(ablage);
@@ -578,6 +587,7 @@ function schlachtFuerSchiff(schiffId: number, ausrechnen: boolean): void {
     const neu = schlachtBeenden(D, ablage.stand, schiffId, sieg, leben);
     ablage.gesehenBis = ablage.stand.jetzt;
     if (neu.length) hinweis(neu.map(meldungText).join(' '));
+    feiern(neu, !ausrechnen);
     speichern(ablage);
   };
   if (ausrechnen) {
@@ -608,6 +618,7 @@ function takt(): void {
   const weg = Date.now() - vorher;
   const ungesehen = ablage.stand.meldungen.filter((m) => m.zeit > ablage.gesehenBis);
   if (ungesehen.length) {
+    if (weg <= 60_000) feiern(ungesehen);
     if (weg > 60_000 || ungesehen.length > 3) {
       zeigeBericht(ungesehen, t('bericht.titel'), weg > 60_000 ? t('bericht.weg', { zeit: dauerText(weg) }) : '');
     } else {
@@ -681,7 +692,9 @@ function start(): void {
   speichern(ablage);
   aktualisieren();
   karte.startansicht();
-  if (ablage.stand.fahrten === 0) hinweis(t('start.hinweis', { ziel: ort(D, D.volk.ersteFahrt).name }));
+  effekteVerbinden({ D, karte });
+  einstiegVerbinden({ D, karte, stand: () => ablage.stand, volkGewaehlt: !ERSTER_START });
+  if (ablage.stand.fahrten === 0 && !einstiegAktiv()) hinweis(t('start.hinweis', { ziel: ort(D, D.volk.ersteFahrt).name }));
   if (ERSTER_START) zeigeVolkWahl(false);
 
   setInterval(takt, 500);
