@@ -185,7 +185,7 @@ function geschichteZeigen(): void {
     m.geschichte.push(D.volk.id);
     if (ohneHilfe) m.aus = true;
     sichern(m);
-    if (an('kartenKlang')) klang('horn', 0.9);
+    if (an('kartenKlang')) klang('ablegen', 0.9);
     el.classList.add('weg');
     setTimeout(() => el.remove(), 450);
     geschichteOffen = false;

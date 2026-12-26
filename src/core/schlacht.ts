@@ -311,8 +311,13 @@ function takt(s: SchlachtStand, dt: number): void {
     // Nahkampf: berührt jemand von der anderen Seite?
     const nah = s.trupps.filter((o) => o.seite !== t.seite && lebt(o) && Math.hypot(o.x - t.x, o.y - t.y) < radius(o) + radius(t) + 6);
     const kaempft = t.zustand === 'kaempft' && t.befehl.art !== 'rueckzug';
+    // Ein neuer Befehl gilt sofort: wer woanders hin soll oder einen anderen Gegner angreifen soll,
+    // löst sich aus dem Gedränge (langsamer, und die Gegner schlagen weiter zu).
+    const loesen = kaempft && nah.length > 0 &&
+      (t.befehl.art === 'gehen' || (t.befehl.art === 'angreifen' && gegner !== null && !nah.includes(gegner)));
+    if (loesen) tempo *= K.loesenTempo;
 
-    if (kaempft && nah.length) {
+    if (kaempft && nah.length && !loesen) {
       const opfer = nah.find((o) => o === gegner) ?? nah[0];
       const blick = Math.atan2(opfer.y - t.y, opfer.x - t.x);
       drehen(t, blick, dt);
@@ -329,7 +334,8 @@ function takt(s: SchlachtStand, dt: number): void {
     } else if (kaempft && w.reichweite && w.fern) {
       // Fernkampf auf den nächsten Gegner in Reichweite
       const reich = w.reichweite * (g.huegel.some((k) => imKreis(k, t.x, t.y)) ? G.huegelReichweite : 1);
-      const ziel = gegner && Math.hypot(gegner.x - t.x, gegner.y - t.y) < reich ? gegner : naechster(s, t);
+      // Mit Befehl schießen sie nur auf ihr Ziel (und gehen näher heran), sonst auf den Nächsten
+      const ziel = gegner ?? naechster(s, t);
       if (ziel && Math.hypot(ziel.x - t.x, ziel.y - t.y) < reich) {
         drehen(t, Math.atan2(ziel.y - t.y, ziel.x - t.x), dt);
         let schutz = g.wald.some((k) => imKreis(k, ziel.x, ziel.y)) ? G.waldFernschutz : 1;
@@ -341,7 +347,7 @@ function takt(s: SchlachtStand, dt: number): void {
     }
 
     // Bewegen (nicht, solange man im Nahkampf steckt, außer bei Flucht und Rückzug)
-    const festgehalten = kaempft && nah.length > 0;
+    const festgehalten = kaempft && nah.length > 0 && !loesen;
     if (zielX !== null && zielY !== null && !festgehalten) {
       const dx = zielX - t.x, dy = zielY - t.y, d = Math.hypot(dx, dy);
       if (d > 1) {

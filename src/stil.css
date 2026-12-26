@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden;
   font: 15px/1.4 Georgia, 'Times New Roman', serif; color: var(--tinte); background: var(--papier);
   -webkit-tap-highlight-color: transparent;
 }
@@ -26,7 +26,7 @@ button.haupt { background: var(--rot); color: #fff; border-color: var(--rot); fo
 button:disabled { opacity: .45; cursor: default; }
 button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 #blatt {
-  position: fixed; left: 0; right: 0; bottom: 0; max-height: 78dvh; z-index: 10;
+  position: fixed; left: 0; right: 0; bottom: 0; max-height: 78vh; max-height: 78dvh; z-index: 10;
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--papier); border-top: 3px solid var(--rot); border-radius: 14px 14px 0 0;
   box-shadow: 0 -6px 24px rgba(0,0,0,.25);
@@ -40,7 +40,7 @@ button.klein { min-height: 36px; padding: 6px 10px; font-size: 13px; }
 #blatt-titel { flex: 1; min-width: 0; }
 #blatt-titel h2 { margin: 0; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
 #blatt-inhalt {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
   padding: 4px 16px calc(16px + env(safe-area-inset-bottom));
 }
 @media (min-width: 700px) {
@@ -246,3 +246,7 @@ label.haken input { width: 22px; height: 22px; accent-color: var(--rot); }
 .reichsieg svg { display: block; margin: 6px auto 0; filter: drop-shadow(0 2px 4px rgba(0,0,0,.3)); }
 .reichsieg .tafel { margin: 8px auto; text-align: left; }
 .reichsieg .tafel td { padding: 3px 8px; }
+
+.volk-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.volk-kopf h3 { margin: 4px 0; }
+.volk p { margin: 4px 0 0; font-size: 14px; }

@@ -1,7 +1,7 @@
 // Geräusche, selbst erzeugt im Browser (WebAudio). Keine fremden Tondateien.
 // Benutzung: klang('horn'). Ton an/aus wird im Browser gemerkt.
 
-export type KlangName = 'horn' | 'klirren' | 'pfeil' | 'treffer' | 'sieg' | 'niederlage' | 'flucht' | 'ruf' | 'klick' | 'muenzen' | 'glocke' | 'saga' | 'tippen';
+export type KlangName = 'horn' | 'ablegen' | 'klirren' | 'pfeil' | 'treffer' | 'sieg' | 'niederlage' | 'flucht' | 'ruf' | 'klick' | 'muenzen' | 'glocke' | 'saga' | 'tippen';
 
 const SPEICHER = 'wikinger.ton';
 let ac: AudioContext | null = null;
@@ -9,7 +9,7 @@ let haupt: GainNode | null = null;
 let rauschen: AudioBuffer | null = null;
 const zuletzt: Partial<Record<KlangName, number>> = {};
 /** Mindestabstand in Sekunden, damit es bei viel Getümmel nicht zu laut wird */
-const ABSTAND: Partial<Record<KlangName, number>> = { klirren: 0.07, pfeil: 0.18, treffer: 0.09, klick: 0.03, ruf: 0.8, flucht: 0.8 };
+const ABSTAND: Partial<Record<KlangName, number>> = { klirren: 0.6, pfeil: 0.35, treffer: 0.5, klick: 0.03, ruf: 0.8, flucht: 0.8 };
 
 export function tonAn(): boolean {
   try { return localStorage.getItem(SPEICHER) !== 'aus'; } catch { return true; }
@@ -50,7 +50,8 @@ export function klang(name: KlangName, laut = 1): void {
   zuletzt[name] = jetzt;
   const t0 = jetzt + 0.01;
   switch (name) {
-    case 'horn': hornTon(a, t0, 110, 0.5, 0.8 * laut); hornTon(a, t0 + 0.6, 110, 1.7, laut, true); break;
+    case 'horn': hornTon(a, t0, 196, 0.35, 0.7 * laut); hornTon(a, t0 + 0.45, 233, 0.9, 0.8 * laut, true); break;
+    case 'ablegen': ruderschlaege(a, t0, laut); break;
     case 'ruf': hornTon(a, t0, 147, 0.22, 0.45 * laut); hornTon(a, t0 + 0.28, 165, 0.5, 0.5 * laut, true); break;
     case 'flucht': hornTon(a, t0, 98, 0.9, 0.5 * laut, false, -14); break;
     case 'sieg':
@@ -111,15 +112,15 @@ function huelle(a: AudioContext, t0: number, an: number, halten: number, aus: nu
 function hornTon(a: AudioContext, t0: number, f: number, dauer: number, laut: number, zittern = false, fallen = 0): void {
   const ende = t0 + dauer + 0.45;
   const filter = a.createBiquadFilter();
-  filter.type = 'lowpass'; filter.Q.value = 2.5;
+  filter.type = 'lowpass'; filter.Q.value = 0.8;
   filter.frequency.setValueAtTime(250, t0);
   filter.frequency.linearRampToValueAtTime(1300, t0 + 0.12);
   filter.frequency.linearRampToValueAtTime(800, t0 + 0.4);
-  const g = huelle(a, t0, 0.1, dauer, 0.4, 0.22 * laut);
+  const g = huelle(a, t0, 0.06, dauer, 0.25, 0.3 * laut);
   filter.connect(g); g.connect(ziel());
   for (const verstimm of [1, 1.006, 0.5]) {
     const o = a.createOscillator();
-    o.type = verstimm === 0.5 ? 'sine' : 'sawtooth';
+    o.type = verstimm === 0.5 ? 'sine' : 'triangle';
     o.frequency.setValueAtTime(f * verstimm * 0.93, t0);
     o.frequency.exponentialRampToValueAtTime(f * verstimm, t0 + 0.14);
     if (fallen) o.frequency.linearRampToValueAtTime(f * verstimm + fallen * verstimm, t0 + dauer + 0.3);
@@ -141,8 +142,13 @@ function rauschQuelle(a: AudioContext, t0: number, dauer: number): AudioBufferSo
 
 /** Metall auf Metall: ein kurzer Schlag und ein paar unharmonische Obertöne. */
 function klirren(a: AudioContext, t0: number, laut: number): void {
-  const grund = 700 + Math.random() * 900;
-  const l = 0.1 * laut;
+  // dumpfer Schlag auf Holzschild, dazu leiser Metallklang
+  const q0 = rauschQuelle(a, t0, 0.12);
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600;
+  const g0 = huelle(a, t0, 0.003, 0, 0.12, 0.22 * laut);
+  q0.connect(lp); lp.connect(g0); g0.connect(ziel());
+  const grund = 500 + Math.random() * 500;
+  const l = 0.04 * laut;
   for (const [mal, dauer, anteil] of [[1, 0.22, 1], [2.76, 0.14, 0.7], [5.4, 0.08, 0.5], [8.9, 0.05, 0.3]] as const) {
     const o = a.createOscillator();
     o.type = 'sine'; o.frequency.value = grund * mal * (0.98 + Math.random() * 0.04);
@@ -151,7 +157,7 @@ function klirren(a: AudioContext, t0: number, laut: number): void {
   }
   const q = rauschQuelle(a, t0, 0.05);
   const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3500; bp.Q.value = 1.2;
-  const g = huelle(a, t0, 0.001, 0, 0.05, l * 1.4);
+  const g = huelle(a, t0, 0.001, 0, 0.05, l * 0.6);
   q.connect(bp); bp.connect(g); g.connect(ziel());
 }
 
@@ -184,4 +190,16 @@ function piep(a: AudioContext, t0: number, f: number, dauer: number, laut: numbe
   o.type = 'triangle'; o.frequency.value = f;
   const g = huelle(a, t0, 0.003, 0, dauer, laut);
   o.connect(g); g.connect(ziel()); o.start(t0); o.stop(t0 + dauer + 0.05);
+}
+
+/** Ablegen: Wasser plätschert, drei Ruderschläge. Kein Horn. */
+function ruderschlaege(a: AudioContext, t0: number, laut: number): void {
+  for (let i = 0; i < 3; i++) {
+    const t = t0 + i * 0.55;
+    const q = rauschQuelle(a, t, 0.5);
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(500, t); bp.frequency.linearRampToValueAtTime(1400, t + 0.35);
+    const g = huelle(a, t, 0.08, 0.1, 0.3, 0.18 * laut);
+    q.connect(bp); bp.connect(g); g.connect(ziel());
+  }
 }

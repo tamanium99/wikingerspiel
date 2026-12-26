@@ -214,7 +214,7 @@ function beuteZeilen(b: { silber: number; eisen: number; nahrung: number }): str
   return z;
 }
 
-const RANG: KlangName[] = ['sieg', 'niederlage', 'saga', 'horn', 'muenzen', 'flucht', 'ruf', 'glocke', 'tippen'];
+const RANG: KlangName[] = ['sieg', 'niederlage', 'saga', 'horn', 'ablegen', 'muenzen', 'flucht', 'ruf', 'glocke', 'tippen'];
 
 /** Neue Meldungen feiern (oder betrauern). nachSchlacht: die Schlacht wurde gerade selbst geführt, sie hatte schon Töne. */
 export function feiern(ms: Meldung[], nachSchlacht = false): void {
@@ -303,7 +303,7 @@ export function feiern(ms: Meldung[], nachSchlacht = false): void {
   if (toene.length) ton(toene.sort((a, b) => RANG.indexOf(a) - RANG.indexOf(b))[0]);
 }
 
-/** Ein Schiff legt ab: Horn. */
+/** Ein Schiff legt ab: Ruderschläge im Wasser. */
 export function abfahrt(): void {
-  ton('horn', 0.8);
+  ton('ablegen', 0.8);
 }

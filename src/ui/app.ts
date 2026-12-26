@@ -608,8 +608,8 @@ function siegZeigen(): boolean {
 /** Volk wählen: beim ersten Start und bei jedem neuen Spiel. */
 function zeigeVolkWahl(neu: boolean): void {
   const html = `<h2>${t('volk.titel')}</h2>${neu ? `<p class="fehler">${t('frage.neuesSpiel')}</p>` : ''}<p>${t('volk.text')}</p>
-    ${VOELKER.map((v) => `<div class="volk"><h3>${v.name}</h3><p>${t(v.beschreibung)}</p>
-      <button class="volk-wahl" data-volk="${v.id}">${t('volk.waehlen', { volk: v.name })}</button></div>`).join('')}`;
+    ${VOELKER.map((v) => `<div class="volk"><div class="volk-kopf"><h3>${v.name}</h3>
+      <button class="volk-wahl haupt" data-volk="${v.id}">${t('volk.waehlen', { volk: v.name })}</button></div><p>${t(v.beschreibung)}</p></div>`).join('')}`;
   blattOeffnen(html, () => {});
   document.querySelectorAll<HTMLButtonElement>('#blatt .volk-wahl').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.volk!;

@@ -74,7 +74,8 @@
     "mutErholungProSekunde": 0.02,
     "fliehenUnter": 0.2,
     "sammelnAb": 0.5,
-    "fliehendeSchaden": 2.0
+    "fliehendeSchaden": 2.0,
+    "loesenTempo": 0.6
   },
   "gelaende": {
     "huegelAbwehr": 1.3,
