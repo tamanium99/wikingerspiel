@@ -14,7 +14,7 @@ Noch nicht online. Alles liegt auf dem Zweig `claude/project-thread-tdu6hv`. Die
 
 **Karte und Orte** (Abschnitt 4)
 - Große gemalte Karte von Island bis Kiew und Rom (Natural Earth, gemeinfrei), beim Hineinzoomen ein schärferes Bild.
-- 51 Orte, alle mit Jahreszahl oder Grund nachgeschlagen: Klöster, Handelsplätze, Städte, Siedlungsland.
+- 60 Orte, alle mit Jahreszahl oder Grund nachgeschlagen: Klöster, Handelsplätze, Städte, Siedlungsland.
 - Seewege übers Wasser und die Flüsse hinauf (Seine, Loire, Garonne, Tejo, Guadalquivir, Tiber, Rhein, Elbe, Dnjepr mit Schleppstrecke …), von allen drei Sitzen aus.
 - Besiedeln: Färöer, Island, Dublin, Orkney, Shetland. Kostet Leute und Nahrung, keine Schlacht.
 - Flotten: bis zu 4 Schiffe (mehr mit Werft-Orten), mehrere fahren zusammen: mehr Männer, mehr Ladung, bis zu 8 Trupps in der Schlacht.

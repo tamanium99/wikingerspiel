@@ -305,5 +305,5 @@ export function feiern(ms: Meldung[], nachSchlacht = false): void {
 
 /** Ein Schiff legt ab: Ruderschläge im Wasser. */
 export function abfahrt(): void {
-  ton('ablegen', 0.8);
+  // Peter: beim Ablegen kein Geräusch
 }
